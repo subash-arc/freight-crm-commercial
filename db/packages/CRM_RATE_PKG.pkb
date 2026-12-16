@@ -1,0 +1,533 @@
+CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
+
+  PROCEDURE SAVE_CONTRACT(
+    p_contract_id IN OUT CRM_CONTRACT.CONTRACT_ID%TYPE,
+    p_row_version IN OUT CRM_CONTRACT.ROW_VERSION%TYPE,
+    p_contract_no IN CRM_CONTRACT.CONTRACT_NO%TYPE,
+    p_contract_side IN CRM_CONTRACT.CONTRACT_SIDE%TYPE,
+    p_party_id IN CRM_CONTRACT.PARTY_ID%TYPE,
+    p_legal_entity_id IN CRM_CONTRACT.LEGAL_ENTITY_ID%TYPE,
+    p_valid_from IN CRM_CONTRACT.VALID_FROM%TYPE,
+    p_valid_to IN CRM_CONTRACT.VALID_TO%TYPE,
+    p_renewal_of_id IN CRM_CONTRACT.RENEWAL_OF_ID%TYPE,
+    p_auto_renew IN CRM_CONTRACT.AUTO_RENEW%TYPE,
+    p_notice_days IN CRM_CONTRACT.NOTICE_DAYS%TYPE,
+    p_currency_id IN CRM_CONTRACT.CURRENCY_ID%TYPE,
+    p_payment_terms_days IN CRM_CONTRACT.PAYMENT_TERMS_DAYS%TYPE,
+    p_volume_commitment IN CRM_CONTRACT.VOLUME_COMMITMENT%TYPE,
+    p_surcharge_policy IN CRM_CONTRACT.SURCHARGE_POLICY%TYPE,
+    p_contract_status IN CRM_CONTRACT.CONTRACT_STATUS%TYPE,
+    p_origin_quote_version_id IN CRM_CONTRACT.ORIGIN_QUOTE_VERSION_ID%TYPE,
+    p_remarks IN CRM_CONTRACT.REMARKS%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_contract_id IS NULL THEN
+      INSERT INTO CRM_CONTRACT (CONTRACT_NO, CONTRACT_SIDE, PARTY_ID, LEGAL_ENTITY_ID, VALID_FROM, VALID_TO, RENEWAL_OF_ID, AUTO_RENEW, NOTICE_DAYS, CURRENCY_ID, PAYMENT_TERMS_DAYS, VOLUME_COMMITMENT, SURCHARGE_POLICY, CONTRACT_STATUS, ORIGIN_QUOTE_VERSION_ID, REMARKS, CREATED_BY_ID)
+      VALUES (p_contract_no, p_contract_side, p_party_id, p_legal_entity_id, p_valid_from, p_valid_to, p_renewal_of_id, NVL(p_auto_renew, 0), NVL(p_notice_days, 60), p_currency_id, p_payment_terms_days, p_volume_commitment, NVL(p_surcharge_policy, 'FIXED'), NVL(p_contract_status, 'DRAFT'), p_origin_quote_version_id, p_remarks, p_user_id)
+      RETURNING CONTRACT_ID INTO p_contract_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_CONTRACT
+           SET CONTRACT_NO = p_contract_no,
+               CONTRACT_SIDE = p_contract_side,
+               PARTY_ID = p_party_id,
+               LEGAL_ENTITY_ID = p_legal_entity_id,
+               VALID_FROM = p_valid_from,
+               VALID_TO = p_valid_to,
+               RENEWAL_OF_ID = p_renewal_of_id,
+               AUTO_RENEW = NVL(p_auto_renew, 0),
+               NOTICE_DAYS = NVL(p_notice_days, 60),
+               CURRENCY_ID = p_currency_id,
+               PAYMENT_TERMS_DAYS = p_payment_terms_days,
+               VOLUME_COMMITMENT = p_volume_commitment,
+               SURCHARGE_POLICY = NVL(p_surcharge_policy, 'FIXED'),
+               CONTRACT_STATUS = NVL(p_contract_status, 'DRAFT'),
+               ORIGIN_QUOTE_VERSION_ID = p_origin_quote_version_id,
+               REMARKS = p_remarks,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE CONTRACT_ID = p_contract_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CONTRACT', 'CONTRACT_ID', p_contract_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_CONTRACT;
+
+  PROCEDURE GET_CONTRACT(p_contract_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CONTRACT_ID, CONTRACT_NO, CONTRACT_SIDE, PARTY_ID, LEGAL_ENTITY_ID, VALID_FROM, VALID_TO, RENEWAL_OF_ID, AUTO_RENEW, NOTICE_DAYS, CURRENCY_ID, PAYMENT_TERMS_DAYS, VOLUME_COMMITMENT, SURCHARGE_POLICY, CONTRACT_STATUS, ORIGIN_QUOTE_VERSION_ID, REMARKS, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CONTRACT WHERE CONTRACT_ID = p_contract_id;
+  END GET_CONTRACT;
+
+  PROCEDURE LIST_CONTRACT(p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CONTRACT_ID, CONTRACT_NO, CONTRACT_SIDE, PARTY_ID, LEGAL_ENTITY_ID, VALID_FROM, VALID_TO, RENEWAL_OF_ID, AUTO_RENEW, NOTICE_DAYS, CURRENCY_ID, PAYMENT_TERMS_DAYS, VOLUME_COMMITMENT, SURCHARGE_POLICY, CONTRACT_STATUS, ORIGIN_QUOTE_VERSION_ID, REMARKS, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CONTRACT ORDER BY CONTRACT_ID DESC FETCH FIRST 1000 ROWS ONLY;
+  END LIST_CONTRACT;
+
+  PROCEDURE SAVE_RATE_MAPPING_TEMPLATE(
+    p_rate_mapping_template_id IN OUT CRM_RATE_MAPPING_TEMPLATE.RATE_MAPPING_TEMPLATE_ID%TYPE,
+    p_row_version IN OUT CRM_RATE_MAPPING_TEMPLATE.ROW_VERSION%TYPE,
+    p_template_name IN CRM_RATE_MAPPING_TEMPLATE.TEMPLATE_NAME%TYPE,
+    p_vendor_id IN CRM_RATE_MAPPING_TEMPLATE.VENDOR_ID%TYPE,
+    p_sheet_name IN CRM_RATE_MAPPING_TEMPLATE.SHEET_NAME%TYPE,
+    p_header_row_no IN CRM_RATE_MAPPING_TEMPLATE.HEADER_ROW_NO%TYPE,
+    p_column_map_json IN CRM_RATE_MAPPING_TEMPLATE.COLUMN_MAP_JSON%TYPE,
+    p_default_currency_id IN CRM_RATE_MAPPING_TEMPLATE.DEFAULT_CURRENCY_ID%TYPE,
+    p_default_service_type_id IN CRM_RATE_MAPPING_TEMPLATE.DEFAULT_SERVICE_TYPE_ID%TYPE,
+    p_is_active IN CRM_RATE_MAPPING_TEMPLATE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_rate_mapping_template_id IS NULL THEN
+      INSERT INTO CRM_RATE_MAPPING_TEMPLATE (TEMPLATE_NAME, VENDOR_ID, SHEET_NAME, HEADER_ROW_NO, COLUMN_MAP_JSON, DEFAULT_CURRENCY_ID, DEFAULT_SERVICE_TYPE_ID, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_template_name, p_vendor_id, p_sheet_name, NVL(p_header_row_no, 1), p_column_map_json, p_default_currency_id, p_default_service_type_id, NVL(p_is_active, 1), p_user_id)
+      RETURNING RATE_MAPPING_TEMPLATE_ID INTO p_rate_mapping_template_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_RATE_MAPPING_TEMPLATE
+           SET TEMPLATE_NAME = p_template_name,
+               VENDOR_ID = p_vendor_id,
+               SHEET_NAME = p_sheet_name,
+               HEADER_ROW_NO = NVL(p_header_row_no, 1),
+               COLUMN_MAP_JSON = p_column_map_json,
+               DEFAULT_CURRENCY_ID = p_default_currency_id,
+               DEFAULT_SERVICE_TYPE_ID = p_default_service_type_id,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE RATE_MAPPING_TEMPLATE_ID = p_rate_mapping_template_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_MAPPING_TEMPLATE', 'RATE_MAPPING_TEMPLATE_ID', p_rate_mapping_template_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_RATE_MAPPING_TEMPLATE;
+
+  PROCEDURE GET_RATE_MAPPING_TEMPLATE(p_rate_mapping_template_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT RATE_MAPPING_TEMPLATE_ID, TEMPLATE_NAME, VENDOR_ID, SHEET_NAME, HEADER_ROW_NO, COLUMN_MAP_JSON, DEFAULT_CURRENCY_ID, DEFAULT_SERVICE_TYPE_ID, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_RATE_MAPPING_TEMPLATE WHERE RATE_MAPPING_TEMPLATE_ID = p_rate_mapping_template_id;
+  END GET_RATE_MAPPING_TEMPLATE;
+
+  PROCEDURE LIST_RATE_MAPPING_TEMPLATE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT RATE_MAPPING_TEMPLATE_ID, TEMPLATE_NAME, VENDOR_ID, SHEET_NAME, HEADER_ROW_NO, COLUMN_MAP_JSON, DEFAULT_CURRENCY_ID, DEFAULT_SERVICE_TYPE_ID, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_RATE_MAPPING_TEMPLATE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY TEMPLATE_NAME;
+  END LIST_RATE_MAPPING_TEMPLATE;
+
+  PROCEDURE SAVE_RATE_IMPORT_BATCH(
+    p_rate_import_batch_id IN OUT CRM_RATE_IMPORT_BATCH.RATE_IMPORT_BATCH_ID%TYPE,
+    p_row_version IN OUT CRM_RATE_IMPORT_BATCH.ROW_VERSION%TYPE,
+    p_batch_no IN CRM_RATE_IMPORT_BATCH.BATCH_NO%TYPE,
+    p_source_type IN CRM_RATE_IMPORT_BATCH.SOURCE_TYPE%TYPE,
+    p_vendor_id IN CRM_RATE_IMPORT_BATCH.VENDOR_ID%TYPE,
+    p_contract_id IN CRM_RATE_IMPORT_BATCH.CONTRACT_ID%TYPE,
+    p_mapping_template_id IN CRM_RATE_IMPORT_BATCH.MAPPING_TEMPLATE_ID%TYPE,
+    p_source_ref IN CRM_RATE_IMPORT_BATCH.SOURCE_REF%TYPE,
+    p_received_at IN CRM_RATE_IMPORT_BATCH.RECEIVED_AT%TYPE,
+    p_batch_status IN CRM_RATE_IMPORT_BATCH.BATCH_STATUS%TYPE,
+    p_total_row_count IN CRM_RATE_IMPORT_BATCH.TOTAL_ROW_COUNT%TYPE,
+    p_error_row_count IN CRM_RATE_IMPORT_BATCH.ERROR_ROW_COUNT%TYPE,
+    p_error_summary IN CRM_RATE_IMPORT_BATCH.ERROR_SUMMARY%TYPE,
+    p_published_by_id IN CRM_RATE_IMPORT_BATCH.PUBLISHED_BY_ID%TYPE,
+    p_published_at IN CRM_RATE_IMPORT_BATCH.PUBLISHED_AT%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_rate_import_batch_id IS NULL THEN
+      INSERT INTO CRM_RATE_IMPORT_BATCH (BATCH_NO, SOURCE_TYPE, VENDOR_ID, CONTRACT_ID, MAPPING_TEMPLATE_ID, SOURCE_REF, RECEIVED_AT, BATCH_STATUS, TOTAL_ROW_COUNT, ERROR_ROW_COUNT, ERROR_SUMMARY, PUBLISHED_BY_ID, PUBLISHED_AT, CREATED_BY_ID)
+      VALUES (p_batch_no, p_source_type, p_vendor_id, p_contract_id, p_mapping_template_id, p_source_ref, p_received_at, NVL(p_batch_status, 'RECEIVED'), p_total_row_count, p_error_row_count, p_error_summary, p_published_by_id, p_published_at, p_user_id)
+      RETURNING RATE_IMPORT_BATCH_ID INTO p_rate_import_batch_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_RATE_IMPORT_BATCH
+           SET BATCH_NO = p_batch_no,
+               SOURCE_TYPE = p_source_type,
+               VENDOR_ID = p_vendor_id,
+               CONTRACT_ID = p_contract_id,
+               MAPPING_TEMPLATE_ID = p_mapping_template_id,
+               SOURCE_REF = p_source_ref,
+               RECEIVED_AT = p_received_at,
+               BATCH_STATUS = NVL(p_batch_status, 'RECEIVED'),
+               TOTAL_ROW_COUNT = p_total_row_count,
+               ERROR_ROW_COUNT = p_error_row_count,
+               ERROR_SUMMARY = p_error_summary,
+               PUBLISHED_BY_ID = p_published_by_id,
+               PUBLISHED_AT = p_published_at,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_IMPORT_BATCH', 'RATE_IMPORT_BATCH_ID', p_rate_import_batch_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_RATE_IMPORT_BATCH;
+
+  PROCEDURE GET_RATE_IMPORT_BATCH(p_rate_import_batch_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT RATE_IMPORT_BATCH_ID, BATCH_NO, SOURCE_TYPE, VENDOR_ID, CONTRACT_ID, MAPPING_TEMPLATE_ID, SOURCE_REF, RECEIVED_AT, BATCH_STATUS, TOTAL_ROW_COUNT, ERROR_ROW_COUNT, ERROR_SUMMARY, PUBLISHED_BY_ID, PUBLISHED_AT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_RATE_IMPORT_BATCH WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id;
+  END GET_RATE_IMPORT_BATCH;
+
+  PROCEDURE LIST_RATE_IMPORT_BATCH(p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT RATE_IMPORT_BATCH_ID, BATCH_NO, SOURCE_TYPE, VENDOR_ID, CONTRACT_ID, MAPPING_TEMPLATE_ID, SOURCE_REF, RECEIVED_AT, BATCH_STATUS, TOTAL_ROW_COUNT, ERROR_ROW_COUNT, ERROR_SUMMARY, PUBLISHED_BY_ID, PUBLISHED_AT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_RATE_IMPORT_BATCH ORDER BY RATE_IMPORT_BATCH_ID DESC FETCH FIRST 500 ROWS ONLY;
+  END LIST_RATE_IMPORT_BATCH;
+
+  PROCEDURE SAVE_RATE_IMPORT_ROW(
+    p_rate_import_row_id IN OUT CRM_RATE_IMPORT_ROW.RATE_IMPORT_ROW_ID%TYPE,
+    p_row_version IN OUT CRM_RATE_IMPORT_ROW.ROW_VERSION%TYPE,
+    p_rate_import_batch_id IN CRM_RATE_IMPORT_ROW.RATE_IMPORT_BATCH_ID%TYPE,
+    p_row_no IN CRM_RATE_IMPORT_ROW.ROW_NO%TYPE,
+    p_raw_data_json IN CRM_RATE_IMPORT_ROW.RAW_DATA_JSON%TYPE,
+    p_service_code IN CRM_RATE_IMPORT_ROW.SERVICE_CODE%TYPE,
+    p_origin_code IN CRM_RATE_IMPORT_ROW.ORIGIN_CODE%TYPE,
+    p_destination_code IN CRM_RATE_IMPORT_ROW.DESTINATION_CODE%TYPE,
+    p_equipment_code IN CRM_RATE_IMPORT_ROW.EQUIPMENT_CODE%TYPE,
+    p_weight_break IN CRM_RATE_IMPORT_ROW.WEIGHT_BREAK%TYPE,
+    p_charge_code IN CRM_RATE_IMPORT_ROW.CHARGE_CODE%TYPE,
+    p_basis IN CRM_RATE_IMPORT_ROW.BASIS%TYPE,
+    p_rate IN CRM_RATE_IMPORT_ROW.RATE%TYPE,
+    p_currency_code IN CRM_RATE_IMPORT_ROW.CURRENCY_CODE%TYPE,
+    p_min_amount IN CRM_RATE_IMPORT_ROW.MIN_AMOUNT%TYPE,
+    p_valid_from IN CRM_RATE_IMPORT_ROW.VALID_FROM%TYPE,
+    p_valid_to IN CRM_RATE_IMPORT_ROW.VALID_TO%TYPE,
+    p_transit_days IN CRM_RATE_IMPORT_ROW.TRANSIT_DAYS%TYPE,
+    p_row_status IN CRM_RATE_IMPORT_ROW.ROW_STATUS%TYPE,
+    p_error_text IN CRM_RATE_IMPORT_ROW.ERROR_TEXT%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_rate_import_row_id IS NULL THEN
+      INSERT INTO CRM_RATE_IMPORT_ROW (RATE_IMPORT_BATCH_ID, ROW_NO, RAW_DATA_JSON, SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, EQUIPMENT_CODE, WEIGHT_BREAK, CHARGE_CODE, BASIS, RATE, CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS, ROW_STATUS, ERROR_TEXT, CREATED_BY_ID)
+      VALUES (p_rate_import_batch_id, p_row_no, p_raw_data_json, p_service_code, p_origin_code, p_destination_code, p_equipment_code, p_weight_break, p_charge_code, p_basis, p_rate, p_currency_code, p_min_amount, p_valid_from, p_valid_to, p_transit_days, NVL(p_row_status, 'VALID'), p_error_text, p_user_id)
+      RETURNING RATE_IMPORT_ROW_ID INTO p_rate_import_row_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_RATE_IMPORT_ROW
+           SET RATE_IMPORT_BATCH_ID = p_rate_import_batch_id,
+               ROW_NO = p_row_no,
+               RAW_DATA_JSON = p_raw_data_json,
+               SERVICE_CODE = p_service_code,
+               ORIGIN_CODE = p_origin_code,
+               DESTINATION_CODE = p_destination_code,
+               EQUIPMENT_CODE = p_equipment_code,
+               WEIGHT_BREAK = p_weight_break,
+               CHARGE_CODE = p_charge_code,
+               BASIS = p_basis,
+               RATE = p_rate,
+               CURRENCY_CODE = p_currency_code,
+               MIN_AMOUNT = p_min_amount,
+               VALID_FROM = p_valid_from,
+               VALID_TO = p_valid_to,
+               TRANSIT_DAYS = p_transit_days,
+               ROW_STATUS = NVL(p_row_status, 'VALID'),
+               ERROR_TEXT = p_error_text,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE RATE_IMPORT_ROW_ID = p_rate_import_row_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_IMPORT_ROW', 'RATE_IMPORT_ROW_ID', p_rate_import_row_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_RATE_IMPORT_ROW;
+
+  PROCEDURE GET_RATE_IMPORT_ROW(p_rate_import_row_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT RATE_IMPORT_ROW_ID, RATE_IMPORT_BATCH_ID, ROW_NO, RAW_DATA_JSON, SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, EQUIPMENT_CODE, WEIGHT_BREAK, CHARGE_CODE, BASIS, RATE, CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS, ROW_STATUS, ERROR_TEXT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_RATE_IMPORT_ROW WHERE RATE_IMPORT_ROW_ID = p_rate_import_row_id;
+  END GET_RATE_IMPORT_ROW;
+
+  PROCEDURE LIST_RATE_IMPORT_ROW(p_rate_import_batch_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT RATE_IMPORT_ROW_ID, RATE_IMPORT_BATCH_ID, ROW_NO, RAW_DATA_JSON, SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, EQUIPMENT_CODE, WEIGHT_BREAK, CHARGE_CODE, BASIS, RATE, CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS, ROW_STATUS, ERROR_TEXT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_RATE_IMPORT_ROW
+      WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id ORDER BY ROW_NO, RATE_IMPORT_ROW_ID;
+  END LIST_RATE_IMPORT_ROW;
+
+  PROCEDURE DELETE_RATE_IMPORT_ROW(p_rate_import_row_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER) IS
+  BEGIN
+    DELETE FROM CRM_RATE_IMPORT_ROW WHERE RATE_IMPORT_ROW_ID = p_rate_import_row_id AND ROW_VERSION = p_row_version;
+    IF SQL%ROWCOUNT = 0 THEN
+      CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_IMPORT_ROW', 'RATE_IMPORT_ROW_ID', p_rate_import_row_id);
+    END IF;
+  END DELETE_RATE_IMPORT_ROW;
+
+  PROCEDURE SAVE_CONTRACT_RATE(
+    p_contract_rate_id IN OUT CRM_CONTRACT_RATE.CONTRACT_RATE_ID%TYPE,
+    p_row_version IN OUT CRM_CONTRACT_RATE.ROW_VERSION%TYPE,
+    p_contract_id IN CRM_CONTRACT_RATE.CONTRACT_ID%TYPE,
+    p_service_type_id IN CRM_CONTRACT_RATE.SERVICE_TYPE_ID%TYPE,
+    p_origin_location_id IN CRM_CONTRACT_RATE.ORIGIN_LOCATION_ID%TYPE,
+    p_destination_location_id IN CRM_CONTRACT_RATE.DESTINATION_LOCATION_ID%TYPE,
+    p_equipment_type_id IN CRM_CONTRACT_RATE.EQUIPMENT_TYPE_ID%TYPE,
+    p_weight_break IN CRM_CONTRACT_RATE.WEIGHT_BREAK%TYPE,
+    p_charge_code_id IN CRM_CONTRACT_RATE.CHARGE_CODE_ID%TYPE,
+    p_basis IN CRM_CONTRACT_RATE.BASIS%TYPE,
+    p_rate IN CRM_CONTRACT_RATE.RATE%TYPE,
+    p_currency_id IN CRM_CONTRACT_RATE.CURRENCY_ID%TYPE,
+    p_min_amount IN CRM_CONTRACT_RATE.MIN_AMOUNT%TYPE,
+    p_rate_valid_from IN CRM_CONTRACT_RATE.RATE_VALID_FROM%TYPE,
+    p_rate_valid_to IN CRM_CONTRACT_RATE.RATE_VALID_TO%TYPE,
+    p_free_days IN CRM_CONTRACT_RATE.FREE_DAYS%TYPE,
+    p_transit_days IN CRM_CONTRACT_RATE.TRANSIT_DAYS%TYPE,
+    p_rate_import_batch_id IN CRM_CONTRACT_RATE.RATE_IMPORT_BATCH_ID%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_contract_rate_id IS NULL THEN
+      INSERT INTO CRM_CONTRACT_RATE (CONTRACT_ID, SERVICE_TYPE_ID, ORIGIN_LOCATION_ID, DESTINATION_LOCATION_ID, EQUIPMENT_TYPE_ID, WEIGHT_BREAK, CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, RATE_VALID_FROM, RATE_VALID_TO, FREE_DAYS, TRANSIT_DAYS, RATE_IMPORT_BATCH_ID, CREATED_BY_ID)
+      VALUES (p_contract_id, p_service_type_id, p_origin_location_id, p_destination_location_id, p_equipment_type_id, p_weight_break, p_charge_code_id, p_basis, p_rate, p_currency_id, p_min_amount, p_rate_valid_from, p_rate_valid_to, p_free_days, p_transit_days, p_rate_import_batch_id, p_user_id)
+      RETURNING CONTRACT_RATE_ID INTO p_contract_rate_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_CONTRACT_RATE
+           SET CONTRACT_ID = p_contract_id,
+               SERVICE_TYPE_ID = p_service_type_id,
+               ORIGIN_LOCATION_ID = p_origin_location_id,
+               DESTINATION_LOCATION_ID = p_destination_location_id,
+               EQUIPMENT_TYPE_ID = p_equipment_type_id,
+               WEIGHT_BREAK = p_weight_break,
+               CHARGE_CODE_ID = p_charge_code_id,
+               BASIS = p_basis,
+               RATE = p_rate,
+               CURRENCY_ID = p_currency_id,
+               MIN_AMOUNT = p_min_amount,
+               RATE_VALID_FROM = p_rate_valid_from,
+               RATE_VALID_TO = p_rate_valid_to,
+               FREE_DAYS = p_free_days,
+               TRANSIT_DAYS = p_transit_days,
+               RATE_IMPORT_BATCH_ID = p_rate_import_batch_id,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE CONTRACT_RATE_ID = p_contract_rate_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CONTRACT_RATE', 'CONTRACT_RATE_ID', p_contract_rate_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_CONTRACT_RATE;
+
+  PROCEDURE GET_CONTRACT_RATE(p_contract_rate_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CONTRACT_RATE_ID, CONTRACT_ID, SERVICE_TYPE_ID, ORIGIN_LOCATION_ID, DESTINATION_LOCATION_ID, EQUIPMENT_TYPE_ID, WEIGHT_BREAK, CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, RATE_VALID_FROM, RATE_VALID_TO, FREE_DAYS, TRANSIT_DAYS, RATE_IMPORT_BATCH_ID, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CONTRACT_RATE WHERE CONTRACT_RATE_ID = p_contract_rate_id;
+  END GET_CONTRACT_RATE;
+
+  PROCEDURE LIST_CONTRACT_RATE(p_contract_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CONTRACT_RATE_ID, CONTRACT_ID, SERVICE_TYPE_ID, ORIGIN_LOCATION_ID, DESTINATION_LOCATION_ID, EQUIPMENT_TYPE_ID, WEIGHT_BREAK, CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, RATE_VALID_FROM, RATE_VALID_TO, FREE_DAYS, TRANSIT_DAYS, RATE_IMPORT_BATCH_ID, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CONTRACT_RATE
+      WHERE CONTRACT_ID = p_contract_id ORDER BY CONTRACT_RATE_ID;
+  END LIST_CONTRACT_RATE;
+
+  PROCEDURE DELETE_CONTRACT_RATE(p_contract_rate_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER) IS
+  BEGIN
+    DELETE FROM CRM_CONTRACT_RATE WHERE CONTRACT_RATE_ID = p_contract_rate_id AND ROW_VERSION = p_row_version;
+    IF SQL%ROWCOUNT = 0 THEN
+      CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CONTRACT_RATE', 'CONTRACT_RATE_ID', p_contract_rate_id);
+    END IF;
+  END DELETE_CONTRACT_RATE;
+
+  PROCEDURE SAVE_VENDOR_RFQ(
+    p_vendor_rfq_id IN OUT CRM_VENDOR_RFQ.VENDOR_RFQ_ID%TYPE,
+    p_row_version IN OUT CRM_VENDOR_RFQ.ROW_VERSION%TYPE,
+    p_rfq_no IN CRM_VENDOR_RFQ.RFQ_NO%TYPE,
+    p_quote_leg_id IN CRM_VENDOR_RFQ.QUOTE_LEG_ID%TYPE,
+    p_vendor_id IN CRM_VENDOR_RFQ.VENDOR_ID%TYPE,
+    p_sent_at IN CRM_VENDOR_RFQ.SENT_AT%TYPE,
+    p_reply_due_at IN CRM_VENDOR_RFQ.REPLY_DUE_AT%TYPE,
+    p_email_thread_ref IN CRM_VENDOR_RFQ.EMAIL_THREAD_REF%TYPE,
+    p_rfq_status IN CRM_VENDOR_RFQ.RFQ_STATUS%TYPE,
+    p_remarks IN CRM_VENDOR_RFQ.REMARKS%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_vendor_rfq_id IS NULL THEN
+      INSERT INTO CRM_VENDOR_RFQ (RFQ_NO, QUOTE_LEG_ID, VENDOR_ID, SENT_AT, REPLY_DUE_AT, EMAIL_THREAD_REF, RFQ_STATUS, REMARKS, CREATED_BY_ID)
+      VALUES (p_rfq_no, p_quote_leg_id, p_vendor_id, p_sent_at, p_reply_due_at, p_email_thread_ref, NVL(p_rfq_status, 'DRAFT'), p_remarks, p_user_id)
+      RETURNING VENDOR_RFQ_ID INTO p_vendor_rfq_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_VENDOR_RFQ
+           SET RFQ_NO = p_rfq_no,
+               QUOTE_LEG_ID = p_quote_leg_id,
+               VENDOR_ID = p_vendor_id,
+               SENT_AT = p_sent_at,
+               REPLY_DUE_AT = p_reply_due_at,
+               EMAIL_THREAD_REF = p_email_thread_ref,
+               RFQ_STATUS = NVL(p_rfq_status, 'DRAFT'),
+               REMARKS = p_remarks,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE VENDOR_RFQ_ID = p_vendor_rfq_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_VENDOR_RFQ', 'VENDOR_RFQ_ID', p_vendor_rfq_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_VENDOR_RFQ;
+
+  PROCEDURE GET_VENDOR_RFQ(p_vendor_rfq_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT VENDOR_RFQ_ID, RFQ_NO, QUOTE_LEG_ID, VENDOR_ID, SENT_AT, REPLY_DUE_AT, EMAIL_THREAD_REF, RFQ_STATUS, REMARKS, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_VENDOR_RFQ WHERE VENDOR_RFQ_ID = p_vendor_rfq_id;
+  END GET_VENDOR_RFQ;
+
+  PROCEDURE LIST_VENDOR_RFQ(p_quote_leg_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT VENDOR_RFQ_ID, RFQ_NO, QUOTE_LEG_ID, VENDOR_ID, SENT_AT, REPLY_DUE_AT, EMAIL_THREAD_REF, RFQ_STATUS, REMARKS, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_VENDOR_RFQ
+      WHERE QUOTE_LEG_ID = p_quote_leg_id ORDER BY VENDOR_RFQ_ID;
+  END LIST_VENDOR_RFQ;
+
+  PROCEDURE SAVE_VENDOR_RFQ_REPLY(
+    p_vendor_rfq_reply_id IN OUT CRM_VENDOR_RFQ_REPLY.VENDOR_RFQ_REPLY_ID%TYPE,
+    p_row_version IN OUT CRM_VENDOR_RFQ_REPLY.ROW_VERSION%TYPE,
+    p_vendor_rfq_id IN CRM_VENDOR_RFQ_REPLY.VENDOR_RFQ_ID%TYPE,
+    p_charge_code_id IN CRM_VENDOR_RFQ_REPLY.CHARGE_CODE_ID%TYPE,
+    p_basis IN CRM_VENDOR_RFQ_REPLY.BASIS%TYPE,
+    p_rate IN CRM_VENDOR_RFQ_REPLY.RATE%TYPE,
+    p_currency_id IN CRM_VENDOR_RFQ_REPLY.CURRENCY_ID%TYPE,
+    p_min_amount IN CRM_VENDOR_RFQ_REPLY.MIN_AMOUNT%TYPE,
+    p_valid_to IN CRM_VENDOR_RFQ_REPLY.VALID_TO%TYPE,
+    p_transit_days IN CRM_VENDOR_RFQ_REPLY.TRANSIT_DAYS%TYPE,
+    p_is_selected IN CRM_VENDOR_RFQ_REPLY.IS_SELECTED%TYPE,
+    p_remarks IN CRM_VENDOR_RFQ_REPLY.REMARKS%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_vendor_rfq_reply_id IS NULL THEN
+      INSERT INTO CRM_VENDOR_RFQ_REPLY (VENDOR_RFQ_ID, CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, VALID_TO, TRANSIT_DAYS, IS_SELECTED, REMARKS, CREATED_BY_ID)
+      VALUES (p_vendor_rfq_id, p_charge_code_id, p_basis, p_rate, p_currency_id, p_min_amount, p_valid_to, p_transit_days, NVL(p_is_selected, 0), p_remarks, p_user_id)
+      RETURNING VENDOR_RFQ_REPLY_ID INTO p_vendor_rfq_reply_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_VENDOR_RFQ_REPLY
+           SET VENDOR_RFQ_ID = p_vendor_rfq_id,
+               CHARGE_CODE_ID = p_charge_code_id,
+               BASIS = p_basis,
+               RATE = p_rate,
+               CURRENCY_ID = p_currency_id,
+               MIN_AMOUNT = p_min_amount,
+               VALID_TO = p_valid_to,
+               TRANSIT_DAYS = p_transit_days,
+               IS_SELECTED = NVL(p_is_selected, 0),
+               REMARKS = p_remarks,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE VENDOR_RFQ_REPLY_ID = p_vendor_rfq_reply_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_VENDOR_RFQ_REPLY', 'VENDOR_RFQ_REPLY_ID', p_vendor_rfq_reply_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_VENDOR_RFQ_REPLY;
+
+  PROCEDURE GET_VENDOR_RFQ_REPLY(p_vendor_rfq_reply_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT VENDOR_RFQ_REPLY_ID, VENDOR_RFQ_ID, CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, VALID_TO, TRANSIT_DAYS, IS_SELECTED, REMARKS, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_VENDOR_RFQ_REPLY WHERE VENDOR_RFQ_REPLY_ID = p_vendor_rfq_reply_id;
+  END GET_VENDOR_RFQ_REPLY;
+
+  PROCEDURE LIST_VENDOR_RFQ_REPLY(p_vendor_rfq_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT VENDOR_RFQ_REPLY_ID, VENDOR_RFQ_ID, CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, VALID_TO, TRANSIT_DAYS, IS_SELECTED, REMARKS, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_VENDOR_RFQ_REPLY
+      WHERE VENDOR_RFQ_ID = p_vendor_rfq_id ORDER BY VENDOR_RFQ_REPLY_ID;
+  END LIST_VENDOR_RFQ_REPLY;
+
+  PROCEDURE DELETE_VENDOR_RFQ_REPLY(p_vendor_rfq_reply_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER) IS
+  BEGIN
+    DELETE FROM CRM_VENDOR_RFQ_REPLY WHERE VENDOR_RFQ_REPLY_ID = p_vendor_rfq_reply_id AND ROW_VERSION = p_row_version;
+    IF SQL%ROWCOUNT = 0 THEN
+      CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_VENDOR_RFQ_REPLY', 'VENDOR_RFQ_REPLY_ID', p_vendor_rfq_reply_id);
+    END IF;
+  END DELETE_VENDOR_RFQ_REPLY;
+
+  PROCEDURE FIND_CONTRACT_RATES(
+    p_contract_side     IN VARCHAR2,
+    p_legal_entity_id   IN NUMBER,
+    p_party_id          IN NUMBER,
+    p_service_type_id   IN NUMBER,
+    p_origin_id         IN NUMBER,
+    p_destination_id    IN NUMBER,
+    p_equipment_type_id IN NUMBER,
+    p_as_of             IN DATE,
+    p_cur               OUT SYS_REFCURSOR) IS
+    v_as_of DATE := TRUNC(NVL(p_as_of, SYSDATE));
+  BEGIN
+    OPEN p_cur FOR
+      SELECT cr.CONTRACT_RATE_ID, cr.CONTRACT_ID, c.CONTRACT_NO, c.PARTY_ID, pt.PARTY_NAME, cr.SERVICE_TYPE_ID,
+             cr.ORIGIN_LOCATION_ID, cr.DESTINATION_LOCATION_ID, cr.EQUIPMENT_TYPE_ID, cr.WEIGHT_BREAK,
+             cr.CHARGE_CODE_ID, cc.CHARGE_CODE, cc.CHARGE_NAME, cc.CHARGE_CATEGORY, cr.BASIS, cr.RATE,
+             cr.CURRENCY_ID, cur.CURRENCY_CODE, cr.MIN_AMOUNT, cr.RATE_VALID_FROM, cr.RATE_VALID_TO,
+             cr.FREE_DAYS, cr.TRANSIT_DAYS
+        FROM CRM_CONTRACT_RATE cr
+        JOIN CRM_CONTRACT c ON c.CONTRACT_ID = cr.CONTRACT_ID
+        JOIN CRM_PARTY pt ON pt.PARTY_ID = c.PARTY_ID
+        JOIN CRM_CHARGE_CODE cc ON cc.CHARGE_CODE_ID = cr.CHARGE_CODE_ID
+        JOIN CRM_CURRENCY cur ON cur.CURRENCY_ID = cr.CURRENCY_ID
+       WHERE c.CONTRACT_SIDE = p_contract_side
+         AND c.CONTRACT_STATUS IN ('ACTIVE', 'EXPIRING')
+         AND c.LEGAL_ENTITY_ID = p_legal_entity_id
+         AND v_as_of BETWEEN c.VALID_FROM AND c.VALID_TO
+         AND v_as_of BETWEEN NVL(cr.RATE_VALID_FROM, c.VALID_FROM) AND NVL(cr.RATE_VALID_TO, c.VALID_TO)
+         AND (p_party_id IS NULL OR c.PARTY_ID = p_party_id)
+         AND (p_service_type_id IS NULL OR cr.SERVICE_TYPE_ID = p_service_type_id)
+         AND (cr.ORIGIN_LOCATION_ID IS NULL OR p_origin_id IS NULL OR cr.ORIGIN_LOCATION_ID = p_origin_id)
+         AND (cr.DESTINATION_LOCATION_ID IS NULL OR p_destination_id IS NULL OR cr.DESTINATION_LOCATION_ID = p_destination_id)
+         AND (cr.EQUIPMENT_TYPE_ID IS NULL OR p_equipment_type_id IS NULL OR cr.EQUIPMENT_TYPE_ID = p_equipment_type_id)
+       ORDER BY CASE WHEN cr.ORIGIN_LOCATION_ID IS NULL THEN 1 ELSE 0 END,
+                CASE WHEN cr.DESTINATION_LOCATION_ID IS NULL THEN 1 ELSE 0 END,
+                cc.CHARGE_CODE, cr.RATE;
+  END FIND_CONTRACT_RATES;
+
+  PROCEDURE PUBLISH_IMPORT_BATCH(
+    p_rate_import_batch_id IN NUMBER,
+    p_contract_id          IN NUMBER,
+    p_user_id              IN NUMBER,
+    p_published_count      OUT NUMBER,
+    p_error_count          OUT NUMBER) IS
+    v_status CRM_RATE_IMPORT_BATCH.BATCH_STATUS%TYPE;
+  BEGIN
+    SELECT BATCH_STATUS INTO v_status FROM CRM_RATE_IMPORT_BATCH
+     WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id FOR UPDATE;
+    IF v_status IN ('PUBLISHED', 'REJECTED') THEN
+      CRM_UTIL_PKG.RAISE_RULE('Rate batch ' || p_rate_import_batch_id || ' is already ' || v_status || '.');
+    END IF;
+
+    -- flag rows whose codes do not resolve against master data
+    UPDATE CRM_RATE_IMPORT_ROW r
+       SET ROW_STATUS = 'ERROR',
+           ERROR_TEXT = SUBSTR(
+                CASE WHEN NOT EXISTS (SELECT 1 FROM CRM_SERVICE_TYPE s WHERE s.SERVICE_CODE = r.SERVICE_CODE) THEN 'Unknown service ' || r.SERVICE_CODE || '; ' END ||
+                CASE WHEN NOT EXISTS (SELECT 1 FROM CRM_CHARGE_CODE c WHERE c.CHARGE_CODE = r.CHARGE_CODE) THEN 'Unknown charge ' || r.CHARGE_CODE || '; ' END ||
+                CASE WHEN NOT EXISTS (SELECT 1 FROM CRM_CURRENCY c WHERE c.CURRENCY_CODE = r.CURRENCY_CODE) THEN 'Unknown currency ' || r.CURRENCY_CODE || '; ' END ||
+                CASE WHEN r.ORIGIN_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_LOCATION l WHERE l.LOCATION_CODE = r.ORIGIN_CODE) THEN 'Unknown origin ' || r.ORIGIN_CODE || '; ' END ||
+                CASE WHEN r.DESTINATION_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_LOCATION l WHERE l.LOCATION_CODE = r.DESTINATION_CODE) THEN 'Unknown destination ' || r.DESTINATION_CODE || '; ' END ||
+                CASE WHEN r.EQUIPMENT_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_EQUIPMENT_TYPE e WHERE e.EQUIPMENT_CODE = r.EQUIPMENT_CODE) THEN 'Unknown equipment ' || r.EQUIPMENT_CODE || '; ' END ||
+                CASE WHEN r.RATE IS NULL OR r.RATE < 0 THEN 'Rate missing or negative; ' END, 1, 1000),
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP
+     WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND ROW_STATUS = 'VALID'
+       AND (   NOT EXISTS (SELECT 1 FROM CRM_SERVICE_TYPE s WHERE s.SERVICE_CODE = r.SERVICE_CODE)
+            OR NOT EXISTS (SELECT 1 FROM CRM_CHARGE_CODE c WHERE c.CHARGE_CODE = r.CHARGE_CODE)
+            OR NOT EXISTS (SELECT 1 FROM CRM_CURRENCY c WHERE c.CURRENCY_CODE = r.CURRENCY_CODE)
+            OR (r.ORIGIN_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_LOCATION l WHERE l.LOCATION_CODE = r.ORIGIN_CODE))
+            OR (r.DESTINATION_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_LOCATION l WHERE l.LOCATION_CODE = r.DESTINATION_CODE))
+            OR (r.EQUIPMENT_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_EQUIPMENT_TYPE e WHERE e.EQUIPMENT_CODE = r.EQUIPMENT_CODE))
+            OR r.RATE IS NULL OR r.RATE < 0);
+
+    INSERT INTO CRM_CONTRACT_RATE
+      (CONTRACT_ID, SERVICE_TYPE_ID, ORIGIN_LOCATION_ID, DESTINATION_LOCATION_ID, EQUIPMENT_TYPE_ID, WEIGHT_BREAK,
+       CHARGE_CODE_ID, BASIS, RATE, CURRENCY_ID, MIN_AMOUNT, RATE_VALID_FROM, RATE_VALID_TO, TRANSIT_DAYS,
+       RATE_IMPORT_BATCH_ID, CREATED_BY_ID)
+    SELECT p_contract_id, s.SERVICE_TYPE_ID, lo.LOCATION_ID, ld.LOCATION_ID, e.EQUIPMENT_TYPE_ID, r.WEIGHT_BREAK,
+           cc.CHARGE_CODE_ID, NVL(r.BASIS, cc.DEFAULT_BASIS), r.RATE, cu.CURRENCY_ID, r.MIN_AMOUNT,
+           r.VALID_FROM, r.VALID_TO, r.TRANSIT_DAYS, p_rate_import_batch_id, p_user_id
+      FROM CRM_RATE_IMPORT_ROW r
+      JOIN CRM_SERVICE_TYPE s ON s.SERVICE_CODE = r.SERVICE_CODE
+      JOIN CRM_CHARGE_CODE cc ON cc.CHARGE_CODE = r.CHARGE_CODE
+      JOIN CRM_CURRENCY cu ON cu.CURRENCY_CODE = r.CURRENCY_CODE
+      LEFT JOIN CRM_LOCATION lo ON lo.LOCATION_CODE = r.ORIGIN_CODE
+      LEFT JOIN CRM_LOCATION ld ON ld.LOCATION_CODE = r.DESTINATION_CODE
+      LEFT JOIN CRM_EQUIPMENT_TYPE e ON e.EQUIPMENT_CODE = r.EQUIPMENT_CODE
+     WHERE r.RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND r.ROW_STATUS = 'VALID';
+    p_published_count := SQL%ROWCOUNT;
+
+    UPDATE CRM_RATE_IMPORT_ROW SET ROW_STATUS = 'PUBLISHED'
+     WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND ROW_STATUS = 'VALID';
+    SELECT COUNT(*) INTO p_error_count FROM CRM_RATE_IMPORT_ROW
+     WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND ROW_STATUS = 'ERROR';
+
+    UPDATE CRM_RATE_IMPORT_BATCH
+       SET BATCH_STATUS = 'PUBLISHED', CONTRACT_ID = p_contract_id, ERROR_ROW_COUNT = p_error_count,
+           PUBLISHED_BY_ID = p_user_id, PUBLISHED_AT = SYSTIMESTAMP,
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+     WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      RAISE_APPLICATION_ERROR(CRM_UTIL_PKG.c_not_found, 'Rate batch ' || p_rate_import_batch_id || ' was not found.');
+  END PUBLISH_IMPORT_BATCH;
+
+END CRM_RATE_PKG;
+/

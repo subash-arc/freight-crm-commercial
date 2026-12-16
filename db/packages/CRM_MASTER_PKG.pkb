@@ -1,0 +1,990 @@
+CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
+
+  PROCEDURE SAVE_COUNTRY(
+    p_country_id IN OUT CRM_COUNTRY.COUNTRY_ID%TYPE,
+    p_row_version IN OUT CRM_COUNTRY.ROW_VERSION%TYPE,
+    p_country_code IN CRM_COUNTRY.COUNTRY_CODE%TYPE,
+    p_country_name IN CRM_COUNTRY.COUNTRY_NAME%TYPE,
+    p_is_gcc IN CRM_COUNTRY.IS_GCC%TYPE,
+    p_is_active IN CRM_COUNTRY.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_country_id IS NULL THEN
+      INSERT INTO CRM_COUNTRY (COUNTRY_CODE, COUNTRY_NAME, IS_GCC, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_country_code, p_country_name, NVL(p_is_gcc, 0), NVL(p_is_active, 1), p_user_id)
+      RETURNING COUNTRY_ID INTO p_country_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_COUNTRY
+           SET COUNTRY_CODE = p_country_code,
+               COUNTRY_NAME = p_country_name,
+               IS_GCC = NVL(p_is_gcc, 0),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE COUNTRY_ID = p_country_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_COUNTRY', 'COUNTRY_ID', p_country_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_COUNTRY;
+
+  PROCEDURE GET_COUNTRY(p_country_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT COUNTRY_ID, COUNTRY_CODE, COUNTRY_NAME, IS_GCC, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_COUNTRY WHERE COUNTRY_ID = p_country_id;
+  END GET_COUNTRY;
+
+  PROCEDURE LIST_COUNTRY(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT COUNTRY_ID, COUNTRY_CODE, COUNTRY_NAME, IS_GCC, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_COUNTRY
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY COUNTRY_NAME;
+  END LIST_COUNTRY;
+
+  PROCEDURE SAVE_CURRENCY(
+    p_currency_id IN OUT CRM_CURRENCY.CURRENCY_ID%TYPE,
+    p_row_version IN OUT CRM_CURRENCY.ROW_VERSION%TYPE,
+    p_currency_code IN CRM_CURRENCY.CURRENCY_CODE%TYPE,
+    p_currency_name IN CRM_CURRENCY.CURRENCY_NAME%TYPE,
+    p_decimal_places IN CRM_CURRENCY.DECIMAL_PLACES%TYPE,
+    p_is_active IN CRM_CURRENCY.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_currency_id IS NULL THEN
+      INSERT INTO CRM_CURRENCY (CURRENCY_CODE, CURRENCY_NAME, DECIMAL_PLACES, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_currency_code, p_currency_name, NVL(p_decimal_places, 2), NVL(p_is_active, 1), p_user_id)
+      RETURNING CURRENCY_ID INTO p_currency_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_CURRENCY
+           SET CURRENCY_CODE = p_currency_code,
+               CURRENCY_NAME = p_currency_name,
+               DECIMAL_PLACES = NVL(p_decimal_places, 2),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE CURRENCY_ID = p_currency_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CURRENCY', 'CURRENCY_ID', p_currency_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_CURRENCY;
+
+  PROCEDURE GET_CURRENCY(p_currency_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CURRENCY_ID, CURRENCY_CODE, CURRENCY_NAME, DECIMAL_PLACES, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CURRENCY WHERE CURRENCY_ID = p_currency_id;
+  END GET_CURRENCY;
+
+  PROCEDURE LIST_CURRENCY(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CURRENCY_ID, CURRENCY_CODE, CURRENCY_NAME, DECIMAL_PLACES, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CURRENCY
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY CURRENCY_CODE;
+  END LIST_CURRENCY;
+
+  PROCEDURE SAVE_LEGAL_ENTITY(
+    p_legal_entity_id IN OUT CRM_LEGAL_ENTITY.LEGAL_ENTITY_ID%TYPE,
+    p_row_version IN OUT CRM_LEGAL_ENTITY.ROW_VERSION%TYPE,
+    p_entity_code IN CRM_LEGAL_ENTITY.ENTITY_CODE%TYPE,
+    p_entity_name IN CRM_LEGAL_ENTITY.ENTITY_NAME%TYPE,
+    p_country_id IN CRM_LEGAL_ENTITY.COUNTRY_ID%TYPE,
+    p_base_currency_id IN CRM_LEGAL_ENTITY.BASE_CURRENCY_ID%TYPE,
+    p_vat_reg_no IN CRM_LEGAL_ENTITY.VAT_REG_NO%TYPE,
+    p_trade_licence_no IN CRM_LEGAL_ENTITY.TRADE_LICENCE_NO%TYPE,
+    p_customs_broker_licence_no IN CRM_LEGAL_ENTITY.CUSTOMS_BROKER_LICENCE_NO%TYPE,
+    p_iata_agent_code IN CRM_LEGAL_ENTITY.IATA_AGENT_CODE%TYPE,
+    p_fiata_member_no IN CRM_LEGAL_ENTITY.FIATA_MEMBER_NO%TYPE,
+    p_einvoice_profile IN CRM_LEGAL_ENTITY.EINVOICE_PROFILE%TYPE,
+    p_address_text IN CRM_LEGAL_ENTITY.ADDRESS_TEXT%TYPE,
+    p_is_active IN CRM_LEGAL_ENTITY.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_legal_entity_id IS NULL THEN
+      INSERT INTO CRM_LEGAL_ENTITY (ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_entity_code, p_entity_name, p_country_id, p_base_currency_id, p_vat_reg_no, p_trade_licence_no, p_customs_broker_licence_no, p_iata_agent_code, p_fiata_member_no, p_einvoice_profile, p_address_text, NVL(p_is_active, 1), p_user_id)
+      RETURNING LEGAL_ENTITY_ID INTO p_legal_entity_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_LEGAL_ENTITY
+           SET ENTITY_CODE = p_entity_code,
+               ENTITY_NAME = p_entity_name,
+               COUNTRY_ID = p_country_id,
+               BASE_CURRENCY_ID = p_base_currency_id,
+               VAT_REG_NO = p_vat_reg_no,
+               TRADE_LICENCE_NO = p_trade_licence_no,
+               CUSTOMS_BROKER_LICENCE_NO = p_customs_broker_licence_no,
+               IATA_AGENT_CODE = p_iata_agent_code,
+               FIATA_MEMBER_NO = p_fiata_member_no,
+               EINVOICE_PROFILE = p_einvoice_profile,
+               ADDRESS_TEXT = p_address_text,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEGAL_ENTITY', 'LEGAL_ENTITY_ID', p_legal_entity_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_LEGAL_ENTITY;
+
+  PROCEDURE GET_LEGAL_ENTITY(p_legal_entity_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT LEGAL_ENTITY_ID, ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LEGAL_ENTITY WHERE LEGAL_ENTITY_ID = p_legal_entity_id;
+  END GET_LEGAL_ENTITY;
+
+  PROCEDURE LIST_LEGAL_ENTITY(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT LEGAL_ENTITY_ID, ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LEGAL_ENTITY
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY ENTITY_NAME;
+  END LIST_LEGAL_ENTITY;
+
+  PROCEDURE SAVE_ENTITY_CURRENCY(
+    p_entity_currency_id IN OUT CRM_ENTITY_CURRENCY.ENTITY_CURRENCY_ID%TYPE,
+    p_row_version IN OUT CRM_ENTITY_CURRENCY.ROW_VERSION%TYPE,
+    p_legal_entity_id IN CRM_ENTITY_CURRENCY.LEGAL_ENTITY_ID%TYPE,
+    p_currency_id IN CRM_ENTITY_CURRENCY.CURRENCY_ID%TYPE,
+    p_is_default IN CRM_ENTITY_CURRENCY.IS_DEFAULT%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_entity_currency_id IS NULL THEN
+      INSERT INTO CRM_ENTITY_CURRENCY (LEGAL_ENTITY_ID, CURRENCY_ID, IS_DEFAULT, CREATED_BY_ID)
+      VALUES (p_legal_entity_id, p_currency_id, NVL(p_is_default, 0), p_user_id)
+      RETURNING ENTITY_CURRENCY_ID INTO p_entity_currency_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_ENTITY_CURRENCY
+           SET LEGAL_ENTITY_ID = p_legal_entity_id,
+               CURRENCY_ID = p_currency_id,
+               IS_DEFAULT = NVL(p_is_default, 0),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE ENTITY_CURRENCY_ID = p_entity_currency_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_ENTITY_CURRENCY', 'ENTITY_CURRENCY_ID', p_entity_currency_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_ENTITY_CURRENCY;
+
+  PROCEDURE GET_ENTITY_CURRENCY(p_entity_currency_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT ENTITY_CURRENCY_ID, LEGAL_ENTITY_ID, CURRENCY_ID, IS_DEFAULT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_ENTITY_CURRENCY WHERE ENTITY_CURRENCY_ID = p_entity_currency_id;
+  END GET_ENTITY_CURRENCY;
+
+  PROCEDURE LIST_ENTITY_CURRENCY(p_legal_entity_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT ENTITY_CURRENCY_ID, LEGAL_ENTITY_ID, CURRENCY_ID, IS_DEFAULT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_ENTITY_CURRENCY
+      WHERE LEGAL_ENTITY_ID = p_legal_entity_id ORDER BY ENTITY_CURRENCY_ID;
+  END LIST_ENTITY_CURRENCY;
+
+  PROCEDURE DELETE_ENTITY_CURRENCY(p_entity_currency_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER) IS
+  BEGIN
+    DELETE FROM CRM_ENTITY_CURRENCY WHERE ENTITY_CURRENCY_ID = p_entity_currency_id AND ROW_VERSION = p_row_version;
+    IF SQL%ROWCOUNT = 0 THEN
+      CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_ENTITY_CURRENCY', 'ENTITY_CURRENCY_ID', p_entity_currency_id);
+    END IF;
+  END DELETE_ENTITY_CURRENCY;
+
+  PROCEDURE SAVE_BRANCH(
+    p_branch_id IN OUT CRM_BRANCH.BRANCH_ID%TYPE,
+    p_row_version IN OUT CRM_BRANCH.ROW_VERSION%TYPE,
+    p_legal_entity_id IN CRM_BRANCH.LEGAL_ENTITY_ID%TYPE,
+    p_branch_code IN CRM_BRANCH.BRANCH_CODE%TYPE,
+    p_branch_name IN CRM_BRANCH.BRANCH_NAME%TYPE,
+    p_city IN CRM_BRANCH.CITY%TYPE,
+    p_is_active IN CRM_BRANCH.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_branch_id IS NULL THEN
+      INSERT INTO CRM_BRANCH (LEGAL_ENTITY_ID, BRANCH_CODE, BRANCH_NAME, CITY, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_legal_entity_id, p_branch_code, p_branch_name, p_city, NVL(p_is_active, 1), p_user_id)
+      RETURNING BRANCH_ID INTO p_branch_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_BRANCH
+           SET LEGAL_ENTITY_ID = p_legal_entity_id,
+               BRANCH_CODE = p_branch_code,
+               BRANCH_NAME = p_branch_name,
+               CITY = p_city,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE BRANCH_ID = p_branch_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_BRANCH', 'BRANCH_ID', p_branch_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_BRANCH;
+
+  PROCEDURE GET_BRANCH(p_branch_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT BRANCH_ID, LEGAL_ENTITY_ID, BRANCH_CODE, BRANCH_NAME, CITY, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_BRANCH WHERE BRANCH_ID = p_branch_id;
+  END GET_BRANCH;
+
+  PROCEDURE LIST_BRANCH(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT BRANCH_ID, LEGAL_ENTITY_ID, BRANCH_CODE, BRANCH_NAME, CITY, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_BRANCH
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY BRANCH_NAME;
+  END LIST_BRANCH;
+
+  PROCEDURE SAVE_LOCATION(
+    p_location_id IN OUT CRM_LOCATION.LOCATION_ID%TYPE,
+    p_row_version IN OUT CRM_LOCATION.ROW_VERSION%TYPE,
+    p_location_code IN CRM_LOCATION.LOCATION_CODE%TYPE,
+    p_location_name IN CRM_LOCATION.LOCATION_NAME%TYPE,
+    p_country_id IN CRM_LOCATION.COUNTRY_ID%TYPE,
+    p_location_type IN CRM_LOCATION.LOCATION_TYPE%TYPE,
+    p_iata_code IN CRM_LOCATION.IATA_CODE%TYPE,
+    p_is_active IN CRM_LOCATION.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_location_id IS NULL THEN
+      INSERT INTO CRM_LOCATION (LOCATION_CODE, LOCATION_NAME, COUNTRY_ID, LOCATION_TYPE, IATA_CODE, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_location_code, p_location_name, p_country_id, p_location_type, p_iata_code, NVL(p_is_active, 1), p_user_id)
+      RETURNING LOCATION_ID INTO p_location_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_LOCATION
+           SET LOCATION_CODE = p_location_code,
+               LOCATION_NAME = p_location_name,
+               COUNTRY_ID = p_country_id,
+               LOCATION_TYPE = p_location_type,
+               IATA_CODE = p_iata_code,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE LOCATION_ID = p_location_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LOCATION', 'LOCATION_ID', p_location_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_LOCATION;
+
+  PROCEDURE GET_LOCATION(p_location_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT LOCATION_ID, LOCATION_CODE, LOCATION_NAME, COUNTRY_ID, LOCATION_TYPE, IATA_CODE, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LOCATION WHERE LOCATION_ID = p_location_id;
+  END GET_LOCATION;
+
+  PROCEDURE LIST_LOCATION(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT LOCATION_ID, LOCATION_CODE, LOCATION_NAME, COUNTRY_ID, LOCATION_TYPE, IATA_CODE, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LOCATION
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY LOCATION_NAME;
+  END LIST_LOCATION;
+
+  PROCEDURE SAVE_SERVICE_TYPE(
+    p_service_type_id IN OUT CRM_SERVICE_TYPE.SERVICE_TYPE_ID%TYPE,
+    p_row_version IN OUT CRM_SERVICE_TYPE.ROW_VERSION%TYPE,
+    p_service_code IN CRM_SERVICE_TYPE.SERVICE_CODE%TYPE,
+    p_service_name IN CRM_SERVICE_TYPE.SERVICE_NAME%TYPE,
+    p_mode_group IN CRM_SERVICE_TYPE.MODE_GROUP%TYPE,
+    p_volumetric_divisor IN CRM_SERVICE_TYPE.VOLUMETRIC_DIVISOR%TYPE,
+    p_cbm_to_kg_factor IN CRM_SERVICE_TYPE.CBM_TO_KG_FACTOR%TYPE,
+    p_sort_no IN CRM_SERVICE_TYPE.SORT_NO%TYPE,
+    p_is_active IN CRM_SERVICE_TYPE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_service_type_id IS NULL THEN
+      INSERT INTO CRM_SERVICE_TYPE (SERVICE_CODE, SERVICE_NAME, MODE_GROUP, VOLUMETRIC_DIVISOR, CBM_TO_KG_FACTOR, SORT_NO, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_service_code, p_service_name, p_mode_group, p_volumetric_divisor, p_cbm_to_kg_factor, NVL(p_sort_no, 100), NVL(p_is_active, 1), p_user_id)
+      RETURNING SERVICE_TYPE_ID INTO p_service_type_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_SERVICE_TYPE
+           SET SERVICE_CODE = p_service_code,
+               SERVICE_NAME = p_service_name,
+               MODE_GROUP = p_mode_group,
+               VOLUMETRIC_DIVISOR = p_volumetric_divisor,
+               CBM_TO_KG_FACTOR = p_cbm_to_kg_factor,
+               SORT_NO = NVL(p_sort_no, 100),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE SERVICE_TYPE_ID = p_service_type_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_SERVICE_TYPE', 'SERVICE_TYPE_ID', p_service_type_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_SERVICE_TYPE;
+
+  PROCEDURE GET_SERVICE_TYPE(p_service_type_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT SERVICE_TYPE_ID, SERVICE_CODE, SERVICE_NAME, MODE_GROUP, VOLUMETRIC_DIVISOR, CBM_TO_KG_FACTOR, SORT_NO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_SERVICE_TYPE WHERE SERVICE_TYPE_ID = p_service_type_id;
+  END GET_SERVICE_TYPE;
+
+  PROCEDURE LIST_SERVICE_TYPE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT SERVICE_TYPE_ID, SERVICE_CODE, SERVICE_NAME, MODE_GROUP, VOLUMETRIC_DIVISOR, CBM_TO_KG_FACTOR, SORT_NO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_SERVICE_TYPE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY SERVICE_NAME;
+  END LIST_SERVICE_TYPE;
+
+  PROCEDURE SAVE_EQUIPMENT_TYPE(
+    p_equipment_type_id IN OUT CRM_EQUIPMENT_TYPE.EQUIPMENT_TYPE_ID%TYPE,
+    p_row_version IN OUT CRM_EQUIPMENT_TYPE.ROW_VERSION%TYPE,
+    p_equipment_code IN CRM_EQUIPMENT_TYPE.EQUIPMENT_CODE%TYPE,
+    p_equipment_name IN CRM_EQUIPMENT_TYPE.EQUIPMENT_NAME%TYPE,
+    p_iso_code IN CRM_EQUIPMENT_TYPE.ISO_CODE%TYPE,
+    p_equipment_class IN CRM_EQUIPMENT_TYPE.EQUIPMENT_CLASS%TYPE,
+    p_teu_factor IN CRM_EQUIPMENT_TYPE.TEU_FACTOR%TYPE,
+    p_max_payload_kg IN CRM_EQUIPMENT_TYPE.MAX_PAYLOAD_KG%TYPE,
+    p_is_reefer IN CRM_EQUIPMENT_TYPE.IS_REEFER%TYPE,
+    p_is_active IN CRM_EQUIPMENT_TYPE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_equipment_type_id IS NULL THEN
+      INSERT INTO CRM_EQUIPMENT_TYPE (EQUIPMENT_CODE, EQUIPMENT_NAME, ISO_CODE, EQUIPMENT_CLASS, TEU_FACTOR, MAX_PAYLOAD_KG, IS_REEFER, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_equipment_code, p_equipment_name, p_iso_code, p_equipment_class, p_teu_factor, p_max_payload_kg, NVL(p_is_reefer, 0), NVL(p_is_active, 1), p_user_id)
+      RETURNING EQUIPMENT_TYPE_ID INTO p_equipment_type_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_EQUIPMENT_TYPE
+           SET EQUIPMENT_CODE = p_equipment_code,
+               EQUIPMENT_NAME = p_equipment_name,
+               ISO_CODE = p_iso_code,
+               EQUIPMENT_CLASS = p_equipment_class,
+               TEU_FACTOR = p_teu_factor,
+               MAX_PAYLOAD_KG = p_max_payload_kg,
+               IS_REEFER = NVL(p_is_reefer, 0),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE EQUIPMENT_TYPE_ID = p_equipment_type_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_EQUIPMENT_TYPE', 'EQUIPMENT_TYPE_ID', p_equipment_type_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_EQUIPMENT_TYPE;
+
+  PROCEDURE GET_EQUIPMENT_TYPE(p_equipment_type_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT EQUIPMENT_TYPE_ID, EQUIPMENT_CODE, EQUIPMENT_NAME, ISO_CODE, EQUIPMENT_CLASS, TEU_FACTOR, MAX_PAYLOAD_KG, IS_REEFER, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_EQUIPMENT_TYPE WHERE EQUIPMENT_TYPE_ID = p_equipment_type_id;
+  END GET_EQUIPMENT_TYPE;
+
+  PROCEDURE LIST_EQUIPMENT_TYPE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT EQUIPMENT_TYPE_ID, EQUIPMENT_CODE, EQUIPMENT_NAME, ISO_CODE, EQUIPMENT_CLASS, TEU_FACTOR, MAX_PAYLOAD_KG, IS_REEFER, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_EQUIPMENT_TYPE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY EQUIPMENT_NAME;
+  END LIST_EQUIPMENT_TYPE;
+
+  PROCEDURE SAVE_PACKAGE_TYPE(
+    p_package_type_id IN OUT CRM_PACKAGE_TYPE.PACKAGE_TYPE_ID%TYPE,
+    p_row_version IN OUT CRM_PACKAGE_TYPE.ROW_VERSION%TYPE,
+    p_package_code IN CRM_PACKAGE_TYPE.PACKAGE_CODE%TYPE,
+    p_package_name IN CRM_PACKAGE_TYPE.PACKAGE_NAME%TYPE,
+    p_is_active IN CRM_PACKAGE_TYPE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_package_type_id IS NULL THEN
+      INSERT INTO CRM_PACKAGE_TYPE (PACKAGE_CODE, PACKAGE_NAME, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_package_code, p_package_name, NVL(p_is_active, 1), p_user_id)
+      RETURNING PACKAGE_TYPE_ID INTO p_package_type_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_PACKAGE_TYPE
+           SET PACKAGE_CODE = p_package_code,
+               PACKAGE_NAME = p_package_name,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE PACKAGE_TYPE_ID = p_package_type_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_PACKAGE_TYPE', 'PACKAGE_TYPE_ID', p_package_type_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_PACKAGE_TYPE;
+
+  PROCEDURE GET_PACKAGE_TYPE(p_package_type_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT PACKAGE_TYPE_ID, PACKAGE_CODE, PACKAGE_NAME, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_PACKAGE_TYPE WHERE PACKAGE_TYPE_ID = p_package_type_id;
+  END GET_PACKAGE_TYPE;
+
+  PROCEDURE LIST_PACKAGE_TYPE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT PACKAGE_TYPE_ID, PACKAGE_CODE, PACKAGE_NAME, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_PACKAGE_TYPE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY PACKAGE_NAME;
+  END LIST_PACKAGE_TYPE;
+
+  PROCEDURE SAVE_INCOTERM(
+    p_incoterm_id IN OUT CRM_INCOTERM.INCOTERM_ID%TYPE,
+    p_row_version IN OUT CRM_INCOTERM.ROW_VERSION%TYPE,
+    p_incoterm_code IN CRM_INCOTERM.INCOTERM_CODE%TYPE,
+    p_incoterm_name IN CRM_INCOTERM.INCOTERM_NAME%TYPE,
+    p_seller_pays_export_clearance IN CRM_INCOTERM.SELLER_PAYS_EXPORT_CLEARANCE%TYPE,
+    p_seller_pays_main_carriage IN CRM_INCOTERM.SELLER_PAYS_MAIN_CARRIAGE%TYPE,
+    p_seller_pays_destination IN CRM_INCOTERM.SELLER_PAYS_DESTINATION%TYPE,
+    p_seller_pays_import_clearance IN CRM_INCOTERM.SELLER_PAYS_IMPORT_CLEARANCE%TYPE,
+    p_seller_pays_duties IN CRM_INCOTERM.SELLER_PAYS_DUTIES%TYPE,
+    p_risk_transfer_point IN CRM_INCOTERM.RISK_TRANSFER_POINT%TYPE,
+    p_is_active IN CRM_INCOTERM.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_incoterm_id IS NULL THEN
+      INSERT INTO CRM_INCOTERM (INCOTERM_CODE, INCOTERM_NAME, SELLER_PAYS_EXPORT_CLEARANCE, SELLER_PAYS_MAIN_CARRIAGE, SELLER_PAYS_DESTINATION, SELLER_PAYS_IMPORT_CLEARANCE, SELLER_PAYS_DUTIES, RISK_TRANSFER_POINT, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_incoterm_code, p_incoterm_name, NVL(p_seller_pays_export_clearance, 0), NVL(p_seller_pays_main_carriage, 0), NVL(p_seller_pays_destination, 0), NVL(p_seller_pays_import_clearance, 0), NVL(p_seller_pays_duties, 0), p_risk_transfer_point, NVL(p_is_active, 1), p_user_id)
+      RETURNING INCOTERM_ID INTO p_incoterm_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_INCOTERM
+           SET INCOTERM_CODE = p_incoterm_code,
+               INCOTERM_NAME = p_incoterm_name,
+               SELLER_PAYS_EXPORT_CLEARANCE = NVL(p_seller_pays_export_clearance, 0),
+               SELLER_PAYS_MAIN_CARRIAGE = NVL(p_seller_pays_main_carriage, 0),
+               SELLER_PAYS_DESTINATION = NVL(p_seller_pays_destination, 0),
+               SELLER_PAYS_IMPORT_CLEARANCE = NVL(p_seller_pays_import_clearance, 0),
+               SELLER_PAYS_DUTIES = NVL(p_seller_pays_duties, 0),
+               RISK_TRANSFER_POINT = p_risk_transfer_point,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE INCOTERM_ID = p_incoterm_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_INCOTERM', 'INCOTERM_ID', p_incoterm_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_INCOTERM;
+
+  PROCEDURE GET_INCOTERM(p_incoterm_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT INCOTERM_ID, INCOTERM_CODE, INCOTERM_NAME, SELLER_PAYS_EXPORT_CLEARANCE, SELLER_PAYS_MAIN_CARRIAGE, SELLER_PAYS_DESTINATION, SELLER_PAYS_IMPORT_CLEARANCE, SELLER_PAYS_DUTIES, RISK_TRANSFER_POINT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_INCOTERM WHERE INCOTERM_ID = p_incoterm_id;
+  END GET_INCOTERM;
+
+  PROCEDURE LIST_INCOTERM(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT INCOTERM_ID, INCOTERM_CODE, INCOTERM_NAME, SELLER_PAYS_EXPORT_CLEARANCE, SELLER_PAYS_MAIN_CARRIAGE, SELLER_PAYS_DESTINATION, SELLER_PAYS_IMPORT_CLEARANCE, SELLER_PAYS_DUTIES, RISK_TRANSFER_POINT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_INCOTERM
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY INCOTERM_CODE;
+  END LIST_INCOTERM;
+
+  PROCEDURE SAVE_TAX_CODE(
+    p_tax_code_id IN OUT CRM_TAX_CODE.TAX_CODE_ID%TYPE,
+    p_row_version IN OUT CRM_TAX_CODE.ROW_VERSION%TYPE,
+    p_tax_code IN CRM_TAX_CODE.TAX_CODE%TYPE,
+    p_tax_name IN CRM_TAX_CODE.TAX_NAME%TYPE,
+    p_country_id IN CRM_TAX_CODE.COUNTRY_ID%TYPE,
+    p_rate_pct IN CRM_TAX_CODE.RATE_PCT%TYPE,
+    p_tax_treatment IN CRM_TAX_CODE.TAX_TREATMENT%TYPE,
+    p_effective_from IN CRM_TAX_CODE.EFFECTIVE_FROM%TYPE,
+    p_effective_to IN CRM_TAX_CODE.EFFECTIVE_TO%TYPE,
+    p_is_active IN CRM_TAX_CODE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_tax_code_id IS NULL THEN
+      INSERT INTO CRM_TAX_CODE (TAX_CODE, TAX_NAME, COUNTRY_ID, RATE_PCT, TAX_TREATMENT, EFFECTIVE_FROM, EFFECTIVE_TO, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_tax_code, p_tax_name, p_country_id, NVL(p_rate_pct, 0), p_tax_treatment, p_effective_from, p_effective_to, NVL(p_is_active, 1), p_user_id)
+      RETURNING TAX_CODE_ID INTO p_tax_code_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_TAX_CODE
+           SET TAX_CODE = p_tax_code,
+               TAX_NAME = p_tax_name,
+               COUNTRY_ID = p_country_id,
+               RATE_PCT = NVL(p_rate_pct, 0),
+               TAX_TREATMENT = p_tax_treatment,
+               EFFECTIVE_FROM = p_effective_from,
+               EFFECTIVE_TO = p_effective_to,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE TAX_CODE_ID = p_tax_code_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TAX_CODE', 'TAX_CODE_ID', p_tax_code_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_TAX_CODE;
+
+  PROCEDURE GET_TAX_CODE(p_tax_code_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT TAX_CODE_ID, TAX_CODE, TAX_NAME, COUNTRY_ID, RATE_PCT, TAX_TREATMENT, EFFECTIVE_FROM, EFFECTIVE_TO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_TAX_CODE WHERE TAX_CODE_ID = p_tax_code_id;
+  END GET_TAX_CODE;
+
+  PROCEDURE LIST_TAX_CODE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT TAX_CODE_ID, TAX_CODE, TAX_NAME, COUNTRY_ID, RATE_PCT, TAX_TREATMENT, EFFECTIVE_FROM, EFFECTIVE_TO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_TAX_CODE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY TAX_CODE;
+  END LIST_TAX_CODE;
+
+  PROCEDURE SAVE_TAX_RULE(
+    p_tax_rule_id IN OUT CRM_TAX_RULE.TAX_RULE_ID%TYPE,
+    p_row_version IN OUT CRM_TAX_RULE.ROW_VERSION%TYPE,
+    p_country_id IN CRM_TAX_RULE.COUNTRY_ID%TYPE,
+    p_charge_category IN CRM_TAX_RULE.CHARGE_CATEGORY%TYPE,
+    p_service_type_id IN CRM_TAX_RULE.SERVICE_TYPE_ID%TYPE,
+    p_place_of_supply IN CRM_TAX_RULE.PLACE_OF_SUPPLY%TYPE,
+    p_customer_vat_status IN CRM_TAX_RULE.CUSTOMER_VAT_STATUS%TYPE,
+    p_tax_code_id IN CRM_TAX_RULE.TAX_CODE_ID%TYPE,
+    p_priority_no IN CRM_TAX_RULE.PRIORITY_NO%TYPE,
+    p_is_active IN CRM_TAX_RULE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_tax_rule_id IS NULL THEN
+      INSERT INTO CRM_TAX_RULE (COUNTRY_ID, CHARGE_CATEGORY, SERVICE_TYPE_ID, PLACE_OF_SUPPLY, CUSTOMER_VAT_STATUS, TAX_CODE_ID, PRIORITY_NO, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_country_id, p_charge_category, p_service_type_id, NVL(p_place_of_supply, 'ANY'), NVL(p_customer_vat_status, 'ANY'), p_tax_code_id, NVL(p_priority_no, 100), NVL(p_is_active, 1), p_user_id)
+      RETURNING TAX_RULE_ID INTO p_tax_rule_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_TAX_RULE
+           SET COUNTRY_ID = p_country_id,
+               CHARGE_CATEGORY = p_charge_category,
+               SERVICE_TYPE_ID = p_service_type_id,
+               PLACE_OF_SUPPLY = NVL(p_place_of_supply, 'ANY'),
+               CUSTOMER_VAT_STATUS = NVL(p_customer_vat_status, 'ANY'),
+               TAX_CODE_ID = p_tax_code_id,
+               PRIORITY_NO = NVL(p_priority_no, 100),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE TAX_RULE_ID = p_tax_rule_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TAX_RULE', 'TAX_RULE_ID', p_tax_rule_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_TAX_RULE;
+
+  PROCEDURE GET_TAX_RULE(p_tax_rule_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT TAX_RULE_ID, COUNTRY_ID, CHARGE_CATEGORY, SERVICE_TYPE_ID, PLACE_OF_SUPPLY, CUSTOMER_VAT_STATUS, TAX_CODE_ID, PRIORITY_NO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_TAX_RULE WHERE TAX_RULE_ID = p_tax_rule_id;
+  END GET_TAX_RULE;
+
+  PROCEDURE LIST_TAX_RULE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT TAX_RULE_ID, COUNTRY_ID, CHARGE_CATEGORY, SERVICE_TYPE_ID, PLACE_OF_SUPPLY, CUSTOMER_VAT_STATUS, TAX_CODE_ID, PRIORITY_NO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_TAX_RULE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY TAX_RULE_ID;
+  END LIST_TAX_RULE;
+
+  PROCEDURE SAVE_CHARGE_CODE(
+    p_charge_code_id IN OUT CRM_CHARGE_CODE.CHARGE_CODE_ID%TYPE,
+    p_row_version IN OUT CRM_CHARGE_CODE.ROW_VERSION%TYPE,
+    p_charge_code IN CRM_CHARGE_CODE.CHARGE_CODE%TYPE,
+    p_charge_name IN CRM_CHARGE_CODE.CHARGE_NAME%TYPE,
+    p_default_basis IN CRM_CHARGE_CODE.DEFAULT_BASIS%TYPE,
+    p_charge_category IN CRM_CHARGE_CODE.CHARGE_CATEGORY%TYPE,
+    p_default_billing IN CRM_CHARGE_CODE.DEFAULT_BILLING%TYPE,
+    p_default_tax_code_id IN CRM_CHARGE_CODE.DEFAULT_TAX_CODE_ID%TYPE,
+    p_is_pass_through IN CRM_CHARGE_CODE.IS_PASS_THROUGH%TYPE,
+    p_gl_revenue_account IN CRM_CHARGE_CODE.GL_REVENUE_ACCOUNT%TYPE,
+    p_gl_cost_account IN CRM_CHARGE_CODE.GL_COST_ACCOUNT%TYPE,
+    p_applicable_services IN CRM_CHARGE_CODE.APPLICABLE_SERVICES%TYPE,
+    p_is_active IN CRM_CHARGE_CODE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_charge_code_id IS NULL THEN
+      INSERT INTO CRM_CHARGE_CODE (CHARGE_CODE, CHARGE_NAME, DEFAULT_BASIS, CHARGE_CATEGORY, DEFAULT_BILLING, DEFAULT_TAX_CODE_ID, IS_PASS_THROUGH, GL_REVENUE_ACCOUNT, GL_COST_ACCOUNT, APPLICABLE_SERVICES, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_charge_code, p_charge_name, p_default_basis, p_charge_category, NVL(p_default_billing, 'MARGIN'), p_default_tax_code_id, NVL(p_is_pass_through, 0), p_gl_revenue_account, p_gl_cost_account, p_applicable_services, NVL(p_is_active, 1), p_user_id)
+      RETURNING CHARGE_CODE_ID INTO p_charge_code_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_CHARGE_CODE
+           SET CHARGE_CODE = p_charge_code,
+               CHARGE_NAME = p_charge_name,
+               DEFAULT_BASIS = p_default_basis,
+               CHARGE_CATEGORY = p_charge_category,
+               DEFAULT_BILLING = NVL(p_default_billing, 'MARGIN'),
+               DEFAULT_TAX_CODE_ID = p_default_tax_code_id,
+               IS_PASS_THROUGH = NVL(p_is_pass_through, 0),
+               GL_REVENUE_ACCOUNT = p_gl_revenue_account,
+               GL_COST_ACCOUNT = p_gl_cost_account,
+               APPLICABLE_SERVICES = p_applicable_services,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE CHARGE_CODE_ID = p_charge_code_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CHARGE_CODE', 'CHARGE_CODE_ID', p_charge_code_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_CHARGE_CODE;
+
+  PROCEDURE GET_CHARGE_CODE(p_charge_code_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CHARGE_CODE_ID, CHARGE_CODE, CHARGE_NAME, DEFAULT_BASIS, CHARGE_CATEGORY, DEFAULT_BILLING, DEFAULT_TAX_CODE_ID, IS_PASS_THROUGH, GL_REVENUE_ACCOUNT, GL_COST_ACCOUNT, APPLICABLE_SERVICES, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CHARGE_CODE WHERE CHARGE_CODE_ID = p_charge_code_id;
+  END GET_CHARGE_CODE;
+
+  PROCEDURE LIST_CHARGE_CODE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT CHARGE_CODE_ID, CHARGE_CODE, CHARGE_NAME, DEFAULT_BASIS, CHARGE_CATEGORY, DEFAULT_BILLING, DEFAULT_TAX_CODE_ID, IS_PASS_THROUGH, GL_REVENUE_ACCOUNT, GL_COST_ACCOUNT, APPLICABLE_SERVICES, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_CHARGE_CODE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY CHARGE_NAME;
+  END LIST_CHARGE_CODE;
+
+  PROCEDURE SAVE_HS_CODE(
+    p_hs_code_id IN OUT CRM_HS_CODE.HS_CODE_ID%TYPE,
+    p_row_version IN OUT CRM_HS_CODE.ROW_VERSION%TYPE,
+    p_hs_code IN CRM_HS_CODE.HS_CODE%TYPE,
+    p_description IN CRM_HS_CODE.DESCRIPTION%TYPE,
+    p_country_id IN CRM_HS_CODE.COUNTRY_ID%TYPE,
+    p_duty_rate_pct IN CRM_HS_CODE.DUTY_RATE_PCT%TYPE,
+    p_is_restricted IN CRM_HS_CODE.IS_RESTRICTED%TYPE,
+    p_is_prohibited IN CRM_HS_CODE.IS_PROHIBITED%TYPE,
+    p_permit_authority IN CRM_HS_CODE.PERMIT_AUTHORITY%TYPE,
+    p_is_active IN CRM_HS_CODE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_hs_code_id IS NULL THEN
+      INSERT INTO CRM_HS_CODE (HS_CODE, DESCRIPTION, COUNTRY_ID, DUTY_RATE_PCT, IS_RESTRICTED, IS_PROHIBITED, PERMIT_AUTHORITY, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_hs_code, p_description, p_country_id, p_duty_rate_pct, NVL(p_is_restricted, 0), NVL(p_is_prohibited, 0), p_permit_authority, NVL(p_is_active, 1), p_user_id)
+      RETURNING HS_CODE_ID INTO p_hs_code_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_HS_CODE
+           SET HS_CODE = p_hs_code,
+               DESCRIPTION = p_description,
+               COUNTRY_ID = p_country_id,
+               DUTY_RATE_PCT = p_duty_rate_pct,
+               IS_RESTRICTED = NVL(p_is_restricted, 0),
+               IS_PROHIBITED = NVL(p_is_prohibited, 0),
+               PERMIT_AUTHORITY = p_permit_authority,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE HS_CODE_ID = p_hs_code_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_HS_CODE', 'HS_CODE_ID', p_hs_code_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_HS_CODE;
+
+  PROCEDURE GET_HS_CODE(p_hs_code_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT HS_CODE_ID, HS_CODE, DESCRIPTION, COUNTRY_ID, DUTY_RATE_PCT, IS_RESTRICTED, IS_PROHIBITED, PERMIT_AUTHORITY, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_HS_CODE WHERE HS_CODE_ID = p_hs_code_id;
+  END GET_HS_CODE;
+
+  PROCEDURE LIST_HS_CODE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT HS_CODE_ID, HS_CODE, DESCRIPTION, COUNTRY_ID, DUTY_RATE_PCT, IS_RESTRICTED, IS_PROHIBITED, PERMIT_AUTHORITY, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_HS_CODE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY HS_CODE;
+  END LIST_HS_CODE;
+
+  PROCEDURE SAVE_FX_RATE(
+    p_fx_rate_id IN OUT CRM_FX_RATE.FX_RATE_ID%TYPE,
+    p_row_version IN OUT CRM_FX_RATE.ROW_VERSION%TYPE,
+    p_from_currency_id IN CRM_FX_RATE.FROM_CURRENCY_ID%TYPE,
+    p_to_currency_id IN CRM_FX_RATE.TO_CURRENCY_ID%TYPE,
+    p_rate_date IN CRM_FX_RATE.RATE_DATE%TYPE,
+    p_rate IN CRM_FX_RATE.RATE%TYPE,
+    p_rate_source IN CRM_FX_RATE.RATE_SOURCE%TYPE,
+    p_buffer_pct IN CRM_FX_RATE.BUFFER_PCT%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_fx_rate_id IS NULL THEN
+      INSERT INTO CRM_FX_RATE (FROM_CURRENCY_ID, TO_CURRENCY_ID, RATE_DATE, RATE, RATE_SOURCE, BUFFER_PCT, CREATED_BY_ID)
+      VALUES (p_from_currency_id, p_to_currency_id, p_rate_date, p_rate, p_rate_source, NVL(p_buffer_pct, 0), p_user_id)
+      RETURNING FX_RATE_ID INTO p_fx_rate_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_FX_RATE
+           SET FROM_CURRENCY_ID = p_from_currency_id,
+               TO_CURRENCY_ID = p_to_currency_id,
+               RATE_DATE = p_rate_date,
+               RATE = p_rate,
+               RATE_SOURCE = p_rate_source,
+               BUFFER_PCT = NVL(p_buffer_pct, 0),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE FX_RATE_ID = p_fx_rate_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_FX_RATE', 'FX_RATE_ID', p_fx_rate_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_FX_RATE;
+
+  PROCEDURE GET_FX_RATE(p_fx_rate_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT FX_RATE_ID, FROM_CURRENCY_ID, TO_CURRENCY_ID, RATE_DATE, RATE, RATE_SOURCE, BUFFER_PCT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_FX_RATE WHERE FX_RATE_ID = p_fx_rate_id;
+  END GET_FX_RATE;
+
+  PROCEDURE LIST_FX_RATE(p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT FX_RATE_ID, FROM_CURRENCY_ID, TO_CURRENCY_ID, RATE_DATE, RATE, RATE_SOURCE, BUFFER_PCT, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_FX_RATE ORDER BY FX_RATE_ID DESC FETCH FIRST 1000 ROWS ONLY;
+  END LIST_FX_RATE;
+
+  PROCEDURE SAVE_TERM_TEMPLATE(
+    p_term_template_id IN OUT CRM_TERM_TEMPLATE.TERM_TEMPLATE_ID%TYPE,
+    p_row_version IN OUT CRM_TERM_TEMPLATE.ROW_VERSION%TYPE,
+    p_term_code IN CRM_TERM_TEMPLATE.TERM_CODE%TYPE,
+    p_term_category IN CRM_TERM_TEMPLATE.TERM_CATEGORY%TYPE,
+    p_service_type_id IN CRM_TERM_TEMPLATE.SERVICE_TYPE_ID%TYPE,
+    p_legal_entity_id IN CRM_TERM_TEMPLATE.LEGAL_ENTITY_ID%TYPE,
+    p_term_text IN CRM_TERM_TEMPLATE.TERM_TEXT%TYPE,
+    p_sort_no IN CRM_TERM_TEMPLATE.SORT_NO%TYPE,
+    p_is_default IN CRM_TERM_TEMPLATE.IS_DEFAULT%TYPE,
+    p_is_active IN CRM_TERM_TEMPLATE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_term_template_id IS NULL THEN
+      INSERT INTO CRM_TERM_TEMPLATE (TERM_CODE, TERM_CATEGORY, SERVICE_TYPE_ID, LEGAL_ENTITY_ID, TERM_TEXT, SORT_NO, IS_DEFAULT, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_term_code, p_term_category, p_service_type_id, p_legal_entity_id, p_term_text, NVL(p_sort_no, 100), NVL(p_is_default, 0), NVL(p_is_active, 1), p_user_id)
+      RETURNING TERM_TEMPLATE_ID INTO p_term_template_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_TERM_TEMPLATE
+           SET TERM_CODE = p_term_code,
+               TERM_CATEGORY = p_term_category,
+               SERVICE_TYPE_ID = p_service_type_id,
+               LEGAL_ENTITY_ID = p_legal_entity_id,
+               TERM_TEXT = p_term_text,
+               SORT_NO = NVL(p_sort_no, 100),
+               IS_DEFAULT = NVL(p_is_default, 0),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE TERM_TEMPLATE_ID = p_term_template_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TERM_TEMPLATE', 'TERM_TEMPLATE_ID', p_term_template_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_TERM_TEMPLATE;
+
+  PROCEDURE GET_TERM_TEMPLATE(p_term_template_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT TERM_TEMPLATE_ID, TERM_CODE, TERM_CATEGORY, SERVICE_TYPE_ID, LEGAL_ENTITY_ID, TERM_TEXT, SORT_NO, IS_DEFAULT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_TERM_TEMPLATE WHERE TERM_TEMPLATE_ID = p_term_template_id;
+  END GET_TERM_TEMPLATE;
+
+  PROCEDURE LIST_TERM_TEMPLATE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT TERM_TEMPLATE_ID, TERM_CODE, TERM_CATEGORY, SERVICE_TYPE_ID, LEGAL_ENTITY_ID, TERM_TEXT, SORT_NO, IS_DEFAULT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_TERM_TEMPLATE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY TERM_CODE;
+  END LIST_TERM_TEMPLATE;
+
+  PROCEDURE SAVE_MARGIN_POLICY(
+    p_margin_policy_id IN OUT CRM_MARGIN_POLICY.MARGIN_POLICY_ID%TYPE,
+    p_row_version IN OUT CRM_MARGIN_POLICY.ROW_VERSION%TYPE,
+    p_legal_entity_id IN CRM_MARGIN_POLICY.LEGAL_ENTITY_ID%TYPE,
+    p_service_type_id IN CRM_MARGIN_POLICY.SERVICE_TYPE_ID%TYPE,
+    p_quote_type IN CRM_MARGIN_POLICY.QUOTE_TYPE%TYPE,
+    p_customer_segment IN CRM_MARGIN_POLICY.CUSTOMER_SEGMENT%TYPE,
+    p_target_margin_pct IN CRM_MARGIN_POLICY.TARGET_MARGIN_PCT%TYPE,
+    p_floor_margin_pct IN CRM_MARGIN_POLICY.FLOOR_MARGIN_PCT%TYPE,
+    p_min_margin_amount IN CRM_MARGIN_POLICY.MIN_MARGIN_AMOUNT%TYPE,
+    p_default_validity_days IN CRM_MARGIN_POLICY.DEFAULT_VALIDITY_DAYS%TYPE,
+    p_valid_from IN CRM_MARGIN_POLICY.VALID_FROM%TYPE,
+    p_valid_to IN CRM_MARGIN_POLICY.VALID_TO%TYPE,
+    p_is_active IN CRM_MARGIN_POLICY.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_margin_policy_id IS NULL THEN
+      INSERT INTO CRM_MARGIN_POLICY (LEGAL_ENTITY_ID, SERVICE_TYPE_ID, QUOTE_TYPE, CUSTOMER_SEGMENT, TARGET_MARGIN_PCT, FLOOR_MARGIN_PCT, MIN_MARGIN_AMOUNT, DEFAULT_VALIDITY_DAYS, VALID_FROM, VALID_TO, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_legal_entity_id, p_service_type_id, NVL(p_quote_type, 'ANY'), p_customer_segment, p_target_margin_pct, p_floor_margin_pct, p_min_margin_amount, p_default_validity_days, p_valid_from, p_valid_to, NVL(p_is_active, 1), p_user_id)
+      RETURNING MARGIN_POLICY_ID INTO p_margin_policy_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_MARGIN_POLICY
+           SET LEGAL_ENTITY_ID = p_legal_entity_id,
+               SERVICE_TYPE_ID = p_service_type_id,
+               QUOTE_TYPE = NVL(p_quote_type, 'ANY'),
+               CUSTOMER_SEGMENT = p_customer_segment,
+               TARGET_MARGIN_PCT = p_target_margin_pct,
+               FLOOR_MARGIN_PCT = p_floor_margin_pct,
+               MIN_MARGIN_AMOUNT = p_min_margin_amount,
+               DEFAULT_VALIDITY_DAYS = p_default_validity_days,
+               VALID_FROM = p_valid_from,
+               VALID_TO = p_valid_to,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE MARGIN_POLICY_ID = p_margin_policy_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_MARGIN_POLICY', 'MARGIN_POLICY_ID', p_margin_policy_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_MARGIN_POLICY;
+
+  PROCEDURE GET_MARGIN_POLICY(p_margin_policy_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT MARGIN_POLICY_ID, LEGAL_ENTITY_ID, SERVICE_TYPE_ID, QUOTE_TYPE, CUSTOMER_SEGMENT, TARGET_MARGIN_PCT, FLOOR_MARGIN_PCT, MIN_MARGIN_AMOUNT, DEFAULT_VALIDITY_DAYS, VALID_FROM, VALID_TO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_MARGIN_POLICY WHERE MARGIN_POLICY_ID = p_margin_policy_id;
+  END GET_MARGIN_POLICY;
+
+  PROCEDURE LIST_MARGIN_POLICY(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT MARGIN_POLICY_ID, LEGAL_ENTITY_ID, SERVICE_TYPE_ID, QUOTE_TYPE, CUSTOMER_SEGMENT, TARGET_MARGIN_PCT, FLOOR_MARGIN_PCT, MIN_MARGIN_AMOUNT, DEFAULT_VALIDITY_DAYS, VALID_FROM, VALID_TO, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_MARGIN_POLICY
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY MARGIN_POLICY_ID;
+  END LIST_MARGIN_POLICY;
+
+  PROCEDURE SAVE_ROLE(
+    p_role_id IN OUT CRM_ROLE.ROLE_ID%TYPE,
+    p_row_version IN OUT CRM_ROLE.ROW_VERSION%TYPE,
+    p_role_code IN CRM_ROLE.ROLE_CODE%TYPE,
+    p_role_name IN CRM_ROLE.ROLE_NAME%TYPE,
+    p_rank_no IN CRM_ROLE.RANK_NO%TYPE,
+    p_can_approve IN CRM_ROLE.CAN_APPROVE%TYPE,
+    p_can_see_buy_rates IN CRM_ROLE.CAN_SEE_BUY_RATES%TYPE,
+    p_is_active IN CRM_ROLE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_role_id IS NULL THEN
+      INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_role_code, p_role_name, p_rank_no, NVL(p_can_approve, 0), NVL(p_can_see_buy_rates, 1), NVL(p_is_active, 1), p_user_id)
+      RETURNING ROLE_ID INTO p_role_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_ROLE
+           SET ROLE_CODE = p_role_code,
+               ROLE_NAME = p_role_name,
+               RANK_NO = p_rank_no,
+               CAN_APPROVE = NVL(p_can_approve, 0),
+               CAN_SEE_BUY_RATES = NVL(p_can_see_buy_rates, 1),
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE ROLE_ID = p_role_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_ROLE', 'ROLE_ID', p_role_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_ROLE;
+
+  PROCEDURE GET_ROLE(p_role_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT ROLE_ID, ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_ROLE WHERE ROLE_ID = p_role_id;
+  END GET_ROLE;
+
+  PROCEDURE LIST_ROLE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT ROLE_ID, ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_ROLE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY ROLE_NAME;
+  END LIST_ROLE;
+
+  PROCEDURE SAVE_APPROVAL_RULE(
+    p_approval_rule_id IN OUT CRM_APPROVAL_RULE.APPROVAL_RULE_ID%TYPE,
+    p_row_version IN OUT CRM_APPROVAL_RULE.ROW_VERSION%TYPE,
+    p_rule_code IN CRM_APPROVAL_RULE.RULE_CODE%TYPE,
+    p_rule_name IN CRM_APPROVAL_RULE.RULE_NAME%TYPE,
+    p_condition_type IN CRM_APPROVAL_RULE.CONDITION_TYPE%TYPE,
+    p_threshold_value IN CRM_APPROVAL_RULE.THRESHOLD_VALUE%TYPE,
+    p_approver_type IN CRM_APPROVAL_RULE.APPROVER_TYPE%TYPE,
+    p_required_role_id IN CRM_APPROVAL_RULE.REQUIRED_ROLE_ID%TYPE,
+    p_step_no IN CRM_APPROVAL_RULE.STEP_NO%TYPE,
+    p_legal_entity_id IN CRM_APPROVAL_RULE.LEGAL_ENTITY_ID%TYPE,
+    p_is_active IN CRM_APPROVAL_RULE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_approval_rule_id IS NULL THEN
+      INSERT INTO CRM_APPROVAL_RULE (RULE_CODE, RULE_NAME, CONDITION_TYPE, THRESHOLD_VALUE, APPROVER_TYPE, REQUIRED_ROLE_ID, STEP_NO, LEGAL_ENTITY_ID, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_rule_code, p_rule_name, p_condition_type, p_threshold_value, p_approver_type, p_required_role_id, p_step_no, p_legal_entity_id, NVL(p_is_active, 1), p_user_id)
+      RETURNING APPROVAL_RULE_ID INTO p_approval_rule_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_APPROVAL_RULE
+           SET RULE_CODE = p_rule_code,
+               RULE_NAME = p_rule_name,
+               CONDITION_TYPE = p_condition_type,
+               THRESHOLD_VALUE = p_threshold_value,
+               APPROVER_TYPE = p_approver_type,
+               REQUIRED_ROLE_ID = p_required_role_id,
+               STEP_NO = p_step_no,
+               LEGAL_ENTITY_ID = p_legal_entity_id,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE APPROVAL_RULE_ID = p_approval_rule_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_APPROVAL_RULE', 'APPROVAL_RULE_ID', p_approval_rule_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_APPROVAL_RULE;
+
+  PROCEDURE GET_APPROVAL_RULE(p_approval_rule_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT APPROVAL_RULE_ID, RULE_CODE, RULE_NAME, CONDITION_TYPE, THRESHOLD_VALUE, APPROVER_TYPE, REQUIRED_ROLE_ID, STEP_NO, LEGAL_ENTITY_ID, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_APPROVAL_RULE WHERE APPROVAL_RULE_ID = p_approval_rule_id;
+  END GET_APPROVAL_RULE;
+
+  PROCEDURE LIST_APPROVAL_RULE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT APPROVAL_RULE_ID, RULE_CODE, RULE_NAME, CONDITION_TYPE, THRESHOLD_VALUE, APPROVER_TYPE, REQUIRED_ROLE_ID, STEP_NO, LEGAL_ENTITY_ID, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_APPROVAL_RULE
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY RULE_NAME;
+  END LIST_APPROVAL_RULE;
+
+  PROCEDURE SAVE_DOC_SEQUENCE(
+    p_doc_sequence_id IN OUT CRM_DOC_SEQUENCE.DOC_SEQUENCE_ID%TYPE,
+    p_row_version IN OUT CRM_DOC_SEQUENCE.ROW_VERSION%TYPE,
+    p_legal_entity_id IN CRM_DOC_SEQUENCE.LEGAL_ENTITY_ID%TYPE,
+    p_doc_type IN CRM_DOC_SEQUENCE.DOC_TYPE%TYPE,
+    p_prefix IN CRM_DOC_SEQUENCE.PREFIX%TYPE,
+    p_seq_year IN CRM_DOC_SEQUENCE.SEQ_YEAR%TYPE,
+    p_last_no IN CRM_DOC_SEQUENCE.LAST_NO%TYPE,
+    p_pad_length IN CRM_DOC_SEQUENCE.PAD_LENGTH%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_doc_sequence_id IS NULL THEN
+      INSERT INTO CRM_DOC_SEQUENCE (LEGAL_ENTITY_ID, DOC_TYPE, PREFIX, SEQ_YEAR, LAST_NO, PAD_LENGTH, CREATED_BY_ID)
+      VALUES (p_legal_entity_id, p_doc_type, p_prefix, p_seq_year, NVL(p_last_no, 0), NVL(p_pad_length, 5), p_user_id)
+      RETURNING DOC_SEQUENCE_ID INTO p_doc_sequence_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_DOC_SEQUENCE
+           SET LEGAL_ENTITY_ID = p_legal_entity_id,
+               DOC_TYPE = p_doc_type,
+               PREFIX = p_prefix,
+               SEQ_YEAR = p_seq_year,
+               LAST_NO = NVL(p_last_no, 0),
+               PAD_LENGTH = NVL(p_pad_length, 5),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE DOC_SEQUENCE_ID = p_doc_sequence_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_DOC_SEQUENCE', 'DOC_SEQUENCE_ID', p_doc_sequence_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_DOC_SEQUENCE;
+
+  PROCEDURE GET_DOC_SEQUENCE(p_doc_sequence_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT DOC_SEQUENCE_ID, LEGAL_ENTITY_ID, DOC_TYPE, PREFIX, SEQ_YEAR, LAST_NO, PAD_LENGTH, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_DOC_SEQUENCE WHERE DOC_SEQUENCE_ID = p_doc_sequence_id;
+  END GET_DOC_SEQUENCE;
+
+  PROCEDURE LIST_DOC_SEQUENCE(p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT DOC_SEQUENCE_ID, LEGAL_ENTITY_ID, DOC_TYPE, PREFIX, SEQ_YEAR, LAST_NO, PAD_LENGTH, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_DOC_SEQUENCE ORDER BY DOC_SEQUENCE_ID DESC;
+  END LIST_DOC_SEQUENCE;
+
+  PROCEDURE NEXT_DOC_NO(
+    p_legal_entity_id IN NUMBER,
+    p_doc_type        IN VARCHAR2,
+    p_user_id         IN NUMBER,
+    p_doc_no          OUT VARCHAR2) IS
+    v_year   NUMBER := EXTRACT(YEAR FROM SYSDATE);
+    v_prefix CRM_DOC_SEQUENCE.PREFIX%TYPE;
+    v_next   CRM_DOC_SEQUENCE.LAST_NO%TYPE;
+    v_pad    CRM_DOC_SEQUENCE.PAD_LENGTH%TYPE;
+  BEGIN
+    BEGIN
+      SELECT PREFIX, LAST_NO + 1, PAD_LENGTH INTO v_prefix, v_next, v_pad
+        FROM CRM_DOC_SEQUENCE
+       WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND DOC_TYPE = p_doc_type AND SEQ_YEAR = v_year
+         FOR UPDATE;
+      UPDATE CRM_DOC_SEQUENCE SET LAST_NO = v_next, UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP
+       WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND DOC_TYPE = p_doc_type AND SEQ_YEAR = v_year;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        -- first number of a new year: copy the prefix from the latest series of this type
+        SELECT MAX(PREFIX) KEEP (DENSE_RANK LAST ORDER BY SEQ_YEAR), MAX(PAD_LENGTH) KEEP (DENSE_RANK LAST ORDER BY SEQ_YEAR)
+          INTO v_prefix, v_pad
+          FROM CRM_DOC_SEQUENCE WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND DOC_TYPE = p_doc_type;
+        IF v_prefix IS NULL THEN
+          CRM_UTIL_PKG.RAISE_RULE('No number series is set up for ' || p_doc_type || ' in this legal entity.');
+        END IF;
+        v_next := 1;
+        INSERT INTO CRM_DOC_SEQUENCE (LEGAL_ENTITY_ID, DOC_TYPE, PREFIX, SEQ_YEAR, LAST_NO, PAD_LENGTH, CREATED_BY_ID)
+        VALUES (p_legal_entity_id, p_doc_type, v_prefix, v_year, 1, v_pad, p_user_id);
+    END;
+    p_doc_no := v_prefix || '-' || v_year || '-' || LPAD(v_next, v_pad, '0');
+  END NEXT_DOC_NO;
+
+  PROCEDURE LIST_LATEST_FX_RATES(p_to_currency_id IN NUMBER, p_as_of IN DATE, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR
+      SELECT FX_RATE_ID, FROM_CURRENCY_ID, TO_CURRENCY_ID, RATE_DATE, RATE, RATE_SOURCE, BUFFER_PCT,
+             CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION
+        FROM (SELECT f.*, ROW_NUMBER() OVER (PARTITION BY FROM_CURRENCY_ID ORDER BY RATE_DATE DESC, FX_RATE_ID DESC) rn
+                FROM CRM_FX_RATE f
+               WHERE TO_CURRENCY_ID = p_to_currency_id AND RATE_DATE <= NVL(p_as_of, SYSDATE))
+       WHERE rn = 1;
+  END LIST_LATEST_FX_RATES;
+
+  PROCEDURE LIST_MARGIN_POLICIES_IN_FORCE(p_legal_entity_id IN NUMBER, p_as_of IN DATE, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR
+      SELECT MARGIN_POLICY_ID, LEGAL_ENTITY_ID, SERVICE_TYPE_ID, QUOTE_TYPE, CUSTOMER_SEGMENT, TARGET_MARGIN_PCT,
+             FLOOR_MARGIN_PCT, MIN_MARGIN_AMOUNT, DEFAULT_VALIDITY_DAYS, VALID_FROM, VALID_TO, IS_ACTIVE,
+             CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION
+        FROM CRM_MARGIN_POLICY
+       WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND IS_ACTIVE = 1
+         AND VALID_FROM <= NVL(p_as_of, SYSDATE) AND (VALID_TO IS NULL OR VALID_TO >= TRUNC(NVL(p_as_of, SYSDATE)))
+       ORDER BY SERVICE_TYPE_ID, VALID_FROM DESC;
+  END LIST_MARGIN_POLICIES_IN_FORCE;
+
+END CRM_MASTER_PKG;
+/

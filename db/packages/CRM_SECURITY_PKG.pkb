@@ -1,0 +1,117 @@
+CREATE OR REPLACE PACKAGE BODY CRM_SECURITY_PKG AS
+
+  PROCEDURE SAVE_APP_USER(
+    p_app_user_id IN OUT CRM_APP_USER.APP_USER_ID%TYPE,
+    p_row_version IN OUT CRM_APP_USER.ROW_VERSION%TYPE,
+    p_login_name IN CRM_APP_USER.LOGIN_NAME%TYPE,
+    p_full_name IN CRM_APP_USER.FULL_NAME%TYPE,
+    p_email IN CRM_APP_USER.EMAIL%TYPE,
+    p_legal_entity_id IN CRM_APP_USER.LEGAL_ENTITY_ID%TYPE,
+    p_branch_id IN CRM_APP_USER.BRANCH_ID%TYPE,
+    p_line_manager_id IN CRM_APP_USER.LINE_MANAGER_ID%TYPE,
+    p_is_active IN CRM_APP_USER.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_app_user_id IS NULL THEN
+      INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, EMAIL, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_login_name, p_full_name, p_email, p_legal_entity_id, p_branch_id, p_line_manager_id, NVL(p_is_active, 1), p_user_id)
+      RETURNING APP_USER_ID INTO p_app_user_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_APP_USER
+           SET LOGIN_NAME = p_login_name,
+               FULL_NAME = p_full_name,
+               EMAIL = p_email,
+               LEGAL_ENTITY_ID = p_legal_entity_id,
+               BRANCH_ID = p_branch_id,
+               LINE_MANAGER_ID = p_line_manager_id,
+               IS_ACTIVE = NVL(p_is_active, 1),
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE APP_USER_ID = p_app_user_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_APP_USER', 'APP_USER_ID', p_app_user_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_APP_USER;
+
+  PROCEDURE GET_APP_USER(p_app_user_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT APP_USER_ID, LOGIN_NAME, FULL_NAME, EMAIL, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_APP_USER WHERE APP_USER_ID = p_app_user_id;
+  END GET_APP_USER;
+
+  PROCEDURE LIST_APP_USER(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT APP_USER_ID, LOGIN_NAME, FULL_NAME, EMAIL, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_APP_USER
+      WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY FULL_NAME;
+  END LIST_APP_USER;
+
+  PROCEDURE SAVE_USER_ROLE(
+    p_user_role_id IN OUT CRM_USER_ROLE.USER_ROLE_ID%TYPE,
+    p_row_version IN OUT CRM_USER_ROLE.ROW_VERSION%TYPE,
+    p_app_user_id IN CRM_USER_ROLE.APP_USER_ID%TYPE,
+    p_role_id IN CRM_USER_ROLE.ROLE_ID%TYPE,
+    p_legal_entity_id IN CRM_USER_ROLE.LEGAL_ENTITY_ID%TYPE,
+    p_valid_from IN CRM_USER_ROLE.VALID_FROM%TYPE,
+    p_valid_to IN CRM_USER_ROLE.VALID_TO%TYPE,
+    p_delegated_from_id IN CRM_USER_ROLE.DELEGATED_FROM_ID%TYPE,
+    p_user_id IN NUMBER) IS
+  BEGIN
+    IF p_user_role_id IS NULL THEN
+      INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, VALID_TO, DELEGATED_FROM_ID, CREATED_BY_ID)
+      VALUES (p_app_user_id, p_role_id, p_legal_entity_id, p_valid_from, p_valid_to, p_delegated_from_id, p_user_id)
+      RETURNING USER_ROLE_ID INTO p_user_role_id;
+      p_row_version := 1;
+    ELSE
+      UPDATE CRM_USER_ROLE
+           SET APP_USER_ID = p_app_user_id,
+               ROLE_ID = p_role_id,
+               LEGAL_ENTITY_ID = p_legal_entity_id,
+               VALID_FROM = p_valid_from,
+               VALID_TO = p_valid_to,
+               DELEGATED_FROM_ID = p_delegated_from_id,
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+         WHERE USER_ROLE_ID = p_user_role_id AND ROW_VERSION = p_row_version;
+      IF SQL%ROWCOUNT = 0 THEN
+        CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_USER_ROLE', 'USER_ROLE_ID', p_user_role_id);
+      END IF;
+      p_row_version := p_row_version + 1;
+    END IF;
+  END SAVE_USER_ROLE;
+
+  PROCEDURE GET_USER_ROLE(p_user_role_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT USER_ROLE_ID, APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, VALID_TO, DELEGATED_FROM_ID, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_USER_ROLE WHERE USER_ROLE_ID = p_user_role_id;
+  END GET_USER_ROLE;
+
+  PROCEDURE LIST_USER_ROLE(p_app_user_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_cur FOR SELECT USER_ROLE_ID, APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, VALID_TO, DELEGATED_FROM_ID, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_USER_ROLE
+      WHERE APP_USER_ID = p_app_user_id ORDER BY USER_ROLE_ID;
+  END LIST_USER_ROLE;
+
+  PROCEDURE DELETE_USER_ROLE(p_user_role_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER) IS
+  BEGIN
+    DELETE FROM CRM_USER_ROLE WHERE USER_ROLE_ID = p_user_role_id AND ROW_VERSION = p_row_version;
+    IF SQL%ROWCOUNT = 0 THEN
+      CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_USER_ROLE', 'USER_ROLE_ID', p_user_role_id);
+    END IF;
+  END DELETE_USER_ROLE;
+
+  PROCEDURE GET_USER_BY_LOGIN(p_login_name IN VARCHAR2, p_user_cur OUT SYS_REFCURSOR, p_roles_cur OUT SYS_REFCURSOR) IS
+  BEGIN
+    OPEN p_user_cur FOR
+      SELECT APP_USER_ID, LOGIN_NAME, FULL_NAME, EMAIL, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, IS_ACTIVE,
+             CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION
+        FROM CRM_APP_USER WHERE UPPER(LOGIN_NAME) = UPPER(p_login_name) AND IS_ACTIVE = 1;
+    OPEN p_roles_cur FOR
+      SELECT r.ROLE_ID, r.ROLE_CODE, r.RANK_NO, r.CAN_APPROVE, r.CAN_SEE_BUY_RATES, ur.LEGAL_ENTITY_ID
+        FROM CRM_USER_ROLE ur
+        JOIN CRM_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+        JOIN CRM_APP_USER u ON u.APP_USER_ID = ur.APP_USER_ID
+       WHERE UPPER(u.LOGIN_NAME) = UPPER(p_login_name) AND r.IS_ACTIVE = 1
+         AND ur.VALID_FROM <= SYSDATE AND (ur.VALID_TO IS NULL OR ur.VALID_TO >= TRUNC(SYSDATE));
+  END GET_USER_BY_LOGIN;
+
+END CRM_SECURITY_PKG;
+/

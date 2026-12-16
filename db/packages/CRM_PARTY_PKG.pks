@@ -1,0 +1,108 @@
+CREATE OR REPLACE PACKAGE CRM_PARTY_PKG AS
+  -- Save / get / list procedures for the party tables.
+  -- SAVE_*: pass a NULL id to insert; pass id + row_version to update (optimistic locking).
+  -- Errors: ORA-20001 not found, ORA-20002 changed by another user, ORA-20003 rule violation,
+  --         ORA-20004 version is frozen. Constraint errors (FK, CHECK, UNIQUE) pass through.
+
+  -- CRM_PARTY
+  PROCEDURE SAVE_PARTY(
+    p_party_id IN OUT CRM_PARTY.PARTY_ID%TYPE,
+    p_row_version IN OUT CRM_PARTY.ROW_VERSION%TYPE,
+    p_party_code IN CRM_PARTY.PARTY_CODE%TYPE,
+    p_party_name IN CRM_PARTY.PARTY_NAME%TYPE,
+    p_party_type IN CRM_PARTY.PARTY_TYPE%TYPE,
+    p_is_customer IN CRM_PARTY.IS_CUSTOMER%TYPE,
+    p_is_vendor IN CRM_PARTY.IS_VENDOR%TYPE,
+    p_is_agent IN CRM_PARTY.IS_AGENT%TYPE,
+    p_is_carrier IN CRM_PARTY.IS_CARRIER%TYPE,
+    p_customer_segment IN CRM_PARTY.CUSTOMER_SEGMENT%TYPE,
+    p_country_id IN CRM_PARTY.COUNTRY_ID%TYPE,
+    p_trade_licence_no IN CRM_PARTY.TRADE_LICENCE_NO%TYPE,
+    p_vat_reg_no IN CRM_PARTY.VAT_REG_NO%TYPE,
+    p_importer_code IN CRM_PARTY.IMPORTER_CODE%TYPE,
+    p_importer_code_expiry IN CRM_PARTY.IMPORTER_CODE_EXPIRY%TYPE,
+    p_broker_auth_ref IN CRM_PARTY.BROKER_AUTH_REF%TYPE,
+    p_broker_auth_expiry IN CRM_PARTY.BROKER_AUTH_EXPIRY%TYPE,
+    p_scac_code IN CRM_PARTY.SCAC_CODE%TYPE,
+    p_iata_prefix IN CRM_PARTY.IATA_PREFIX%TYPE,
+    p_credit_terms_days IN CRM_PARTY.CREDIT_TERMS_DAYS%TYPE,
+    p_credit_limit IN CRM_PARTY.CREDIT_LIMIT%TYPE,
+    p_credit_currency_id IN CRM_PARTY.CREDIT_CURRENCY_ID%TYPE,
+    p_outstanding_amount IN CRM_PARTY.OUTSTANDING_AMOUNT%TYPE,
+    p_default_currency_id IN CRM_PARTY.DEFAULT_CURRENCY_ID%TYPE,
+    p_party_status IN CRM_PARTY.PARTY_STATUS%TYPE,
+    p_address_text IN CRM_PARTY.ADDRESS_TEXT%TYPE,
+    p_owner_user_id IN CRM_PARTY.OWNER_USER_ID%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_PARTY(p_party_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_PARTY(p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_CONTACT
+  PROCEDURE SAVE_CONTACT(
+    p_contact_id IN OUT CRM_CONTACT.CONTACT_ID%TYPE,
+    p_row_version IN OUT CRM_CONTACT.ROW_VERSION%TYPE,
+    p_party_id IN CRM_CONTACT.PARTY_ID%TYPE,
+    p_contact_name IN CRM_CONTACT.CONTACT_NAME%TYPE,
+    p_email IN CRM_CONTACT.EMAIL%TYPE,
+    p_phone IN CRM_CONTACT.PHONE%TYPE,
+    p_job_title IN CRM_CONTACT.JOB_TITLE%TYPE,
+    p_is_primary IN CRM_CONTACT.IS_PRIMARY%TYPE,
+    p_is_active IN CRM_CONTACT.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_CONTACT(p_contact_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_CONTACT(p_party_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE DELETE_CONTACT(p_contact_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER);
+
+  -- CRM_LEAD
+  PROCEDURE SAVE_LEAD(
+    p_lead_id IN OUT CRM_LEAD.LEAD_ID%TYPE,
+    p_row_version IN OUT CRM_LEAD.ROW_VERSION%TYPE,
+    p_lead_source IN CRM_LEAD.LEAD_SOURCE%TYPE,
+    p_company_name IN CRM_LEAD.COMPANY_NAME%TYPE,
+    p_contact_name IN CRM_LEAD.CONTACT_NAME%TYPE,
+    p_email IN CRM_LEAD.EMAIL%TYPE,
+    p_phone IN CRM_LEAD.PHONE%TYPE,
+    p_owner_user_id IN CRM_LEAD.OWNER_USER_ID%TYPE,
+    p_lead_status IN CRM_LEAD.LEAD_STATUS%TYPE,
+    p_converted_party_id IN CRM_LEAD.CONVERTED_PARTY_ID%TYPE,
+    p_notes IN CRM_LEAD.NOTES%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_LEAD(p_lead_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_LEAD(p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_OPPORTUNITY
+  PROCEDURE SAVE_OPPORTUNITY(
+    p_opportunity_id IN OUT CRM_OPPORTUNITY.OPPORTUNITY_ID%TYPE,
+    p_row_version IN OUT CRM_OPPORTUNITY.ROW_VERSION%TYPE,
+    p_opportunity_no IN CRM_OPPORTUNITY.OPPORTUNITY_NO%TYPE,
+    p_party_id IN CRM_OPPORTUNITY.PARTY_ID%TYPE,
+    p_lead_id IN CRM_OPPORTUNITY.LEAD_ID%TYPE,
+    p_owner_user_id IN CRM_OPPORTUNITY.OWNER_USER_ID%TYPE,
+    p_stage IN CRM_OPPORTUNITY.STAGE%TYPE,
+    p_trade_lanes IN CRM_OPPORTUNITY.TRADE_LANES%TYPE,
+    p_est_monthly_volume IN CRM_OPPORTUNITY.EST_MONTHLY_VOLUME%TYPE,
+    p_est_revenue IN CRM_OPPORTUNITY.EST_REVENUE%TYPE,
+    p_est_revenue_currency_id IN CRM_OPPORTUNITY.EST_REVENUE_CURRENCY_ID%TYPE,
+    p_expected_close_date IN CRM_OPPORTUNITY.EXPECTED_CLOSE_DATE%TYPE,
+    p_notes IN CRM_OPPORTUNITY.NOTES%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_OPPORTUNITY(p_opportunity_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_OPPORTUNITY(p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_ACTIVITY
+  PROCEDURE SAVE_ACTIVITY(
+    p_activity_id IN OUT CRM_ACTIVITY.ACTIVITY_ID%TYPE,
+    p_row_version IN OUT CRM_ACTIVITY.ROW_VERSION%TYPE,
+    p_link_type IN CRM_ACTIVITY.LINK_TYPE%TYPE,
+    p_link_id IN CRM_ACTIVITY.LINK_ID%TYPE,
+    p_activity_type IN CRM_ACTIVITY.ACTIVITY_TYPE%TYPE,
+    p_activity_date IN CRM_ACTIVITY.ACTIVITY_DATE%TYPE,
+    p_subject IN CRM_ACTIVITY.SUBJECT%TYPE,
+    p_notes IN CRM_ACTIVITY.NOTES%TYPE,
+    p_owner_user_id IN CRM_ACTIVITY.OWNER_USER_ID%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_ACTIVITY(p_activity_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_ACTIVITY(p_cur OUT SYS_REFCURSOR);
+
+END CRM_PARTY_PKG;
+/
