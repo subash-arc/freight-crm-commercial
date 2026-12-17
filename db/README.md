@@ -1,6 +1,6 @@
 # Oracle schema (CRM_)
 
-All tables, packages and constraints are prefixed `CRM_`. Scripts target Oracle 19c or later and were tested on Oracle Database Free.
+All tables, packages and constraints are prefixed `CRM_`. Scripts target Oracle 12c (12.1) or later, because the FRTERP development database is 12c. They were tested on Oracle Database Free.
 
 ## Install
 
@@ -71,3 +71,15 @@ Pricing, FX conversion, margin and approval routing, the status lifecycle and we
 
 Margin target 5% and floor 0% for every activity, default validity per activity (air 7 days, ocean 14, customs 30),
 the HOD and GM approval split, VAT treatment per charge code, and the FX placeholders other than the AED/USD peg.
+
+## Staying 12c-compatible
+
+The target database is Oracle 12c, so new scripts must follow these rules:
+
+- Every name is 30 characters or fewer. That covers tables, columns, constraints, indexes, packages, procedures, parameters and variables. The 128-character limit only arrives with 12.2 and COMPATIBLE=12.2. Note that `p_` plus a 29-character column name is already too long.
+- Allowed: identity columns, `DEFAULT ON NULL` and `FETCH FIRST n ROWS ONLY`. These came in with 12.1.
+- Not allowed: `JSON_OBJECT`/`JSON_ARRAYAGG` (12.2), `LISTAGG ... ON OVERFLOW` (12.2), `CAST ... DEFAULT ... ON CONVERSION ERROR` and `VALIDATE_CONVERSION` (12.2), PL/SQL qualified expressions (18c), SQL macros (21c), the SQL `BOOLEAN` type, `IF [NOT] EXISTS` and annotations (23ai).
+- JSON payloads are stored as plain CLOBs. The .NET layer parses them, so no `IS JSON` check is needed.
+- Creating the schema needs CREATE TABLE, CREATE SEQUENCE (for identity columns) and CREATE PROCEDURE.
+
+Quick name-length check: `grep -ohE "\b[A-Za-z_][A-Za-z0-9_$#]{30,}\b" *.sql packages/*` must print nothing.
