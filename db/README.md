@@ -2,26 +2,40 @@
 
 All tables, packages and constraints are prefixed `CRM_`. Scripts target Oracle 12c (12.1) or later, because the FRTERP development database is 12c. They were tested on Oracle Database Free.
 
-## Install
+## Install (run these three files)
 
-```sql
--- as the schema owner, from this folder
-@00_install.sql    -- tables, constraints, packages; ends by listing invalid objects (expect none)
-@03_seed.sql       -- UAE and KSA reference data, roles, approval rules, sample users and parties
-@90_smoke_test.sql -- optional: creates a quote, sends it, revises it, then rolls back
+Run as the schema owner (FRTERP on the development server). In SQL Developer open the file and press F5 (Run Script);
+in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
+
+| Order | File | What it does |
+|---|---|---|
+| 1 | `CRM_01_install.sql` | Pre-checks, then 59 tables, foreign keys with indexes, and 7 packages. Ends by listing counts (59 tables, 7 packages, 7 bodies) and any invalid objects (expect none). |
+| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms. Also sample users and parties for testing. |
+| Undo | `CRM_99_rollback.sql` | Drops only the 59 tables and 7 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
+| Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
+
+The pre-checks stop the install before anything changes when the database is older than 12c, the schema lacks
+CREATE TABLE, CREATE SEQUENCE (identity columns need it) or CREATE PROCEDURE, or any object with one of these names
+already exists. The scripts create no users, grants, synonyms or triggers and never touch other objects in the schema.
+
+## Changing the schema
+
+Edit the source files, then rebuild the three scripts and commit sources and outputs together:
+
+```bash
+python db/tools/build_install.py
 ```
 
-`99_drop_all.sql` drops every CRM_ table and package. Development schemas only.
-
-## Files
-
-| File | Contents |
+| Source file | Contents |
 |---|---|
 | `01_tables.sql` | 59 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `03_seed.sql` | Reference data (starting values; finance and pricing to confirm) |
+| `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
+
+The build fails if any name is longer than 30 characters (the 12c limit). The schema is already deployed, so a change to
+an existing table needs its own ALTER script rather than a re-run of the install.
 
 ## Table groups
 
