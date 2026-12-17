@@ -1,0 +1,177 @@
+CREATE OR REPLACE PACKAGE CRM_RATE_PKG AS
+  -- Save / get / list procedures for the rate tables.
+  -- SAVE_*: pass a NULL id to insert; pass id + row_version to update (optimistic locking).
+  -- Errors: ORA-20001 not found, ORA-20002 changed by another user, ORA-20003 rule violation,
+  --         ORA-20004 version is frozen. Constraint errors (FK, CHECK, UNIQUE) pass through.
+
+  -- CRM_CONTRACT
+  PROCEDURE SAVE_CONTRACT(
+    p_contract_id IN OUT CRM_CONTRACT.CONTRACT_ID%TYPE,
+    p_row_version IN OUT CRM_CONTRACT.ROW_VERSION%TYPE,
+    p_contract_no IN CRM_CONTRACT.CONTRACT_NO%TYPE,
+    p_contract_side IN CRM_CONTRACT.CONTRACT_SIDE%TYPE,
+    p_party_id IN CRM_CONTRACT.PARTY_ID%TYPE,
+    p_legal_entity_id IN CRM_CONTRACT.LEGAL_ENTITY_ID%TYPE,
+    p_valid_from IN CRM_CONTRACT.VALID_FROM%TYPE,
+    p_valid_to IN CRM_CONTRACT.VALID_TO%TYPE,
+    p_renewal_of_id IN CRM_CONTRACT.RENEWAL_OF_ID%TYPE,
+    p_auto_renew IN CRM_CONTRACT.AUTO_RENEW%TYPE,
+    p_notice_days IN CRM_CONTRACT.NOTICE_DAYS%TYPE,
+    p_currency_id IN CRM_CONTRACT.CURRENCY_ID%TYPE,
+    p_payment_terms_days IN CRM_CONTRACT.PAYMENT_TERMS_DAYS%TYPE,
+    p_volume_commitment IN CRM_CONTRACT.VOLUME_COMMITMENT%TYPE,
+    p_surcharge_policy IN CRM_CONTRACT.SURCHARGE_POLICY%TYPE,
+    p_contract_status IN CRM_CONTRACT.CONTRACT_STATUS%TYPE,
+    p_origin_quote_version_id IN CRM_CONTRACT.ORIGIN_QUOTE_VERSION_ID%TYPE,
+    p_remarks IN CRM_CONTRACT.REMARKS%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_CONTRACT(p_contract_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_CONTRACT(p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_RATE_MAPPING_TEMPLATE
+  PROCEDURE SAVE_RATE_MAPPING_TEMPLATE(
+    p_rate_mapping_template_id IN OUT CRM_RATE_MAPPING_TEMPLATE.RATE_MAPPING_TEMPLATE_ID%TYPE,
+    p_row_version IN OUT CRM_RATE_MAPPING_TEMPLATE.ROW_VERSION%TYPE,
+    p_template_name IN CRM_RATE_MAPPING_TEMPLATE.TEMPLATE_NAME%TYPE,
+    p_vendor_id IN CRM_RATE_MAPPING_TEMPLATE.VENDOR_ID%TYPE,
+    p_sheet_name IN CRM_RATE_MAPPING_TEMPLATE.SHEET_NAME%TYPE,
+    p_header_row_no IN CRM_RATE_MAPPING_TEMPLATE.HEADER_ROW_NO%TYPE,
+    p_column_map_json IN CRM_RATE_MAPPING_TEMPLATE.COLUMN_MAP_JSON%TYPE,
+    p_default_currency_id IN CRM_RATE_MAPPING_TEMPLATE.DEFAULT_CURRENCY_ID%TYPE,
+    p_default_service_type_id IN CRM_RATE_MAPPING_TEMPLATE.DEFAULT_SERVICE_TYPE_ID%TYPE,
+    p_is_active IN CRM_RATE_MAPPING_TEMPLATE.IS_ACTIVE%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_RATE_MAPPING_TEMPLATE(p_rate_mapping_template_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_RATE_MAPPING_TEMPLATE(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_RATE_IMPORT_BATCH
+  PROCEDURE SAVE_RATE_IMPORT_BATCH(
+    p_rate_import_batch_id IN OUT CRM_RATE_IMPORT_BATCH.RATE_IMPORT_BATCH_ID%TYPE,
+    p_row_version IN OUT CRM_RATE_IMPORT_BATCH.ROW_VERSION%TYPE,
+    p_batch_no IN CRM_RATE_IMPORT_BATCH.BATCH_NO%TYPE,
+    p_source_type IN CRM_RATE_IMPORT_BATCH.SOURCE_TYPE%TYPE,
+    p_vendor_id IN CRM_RATE_IMPORT_BATCH.VENDOR_ID%TYPE,
+    p_contract_id IN CRM_RATE_IMPORT_BATCH.CONTRACT_ID%TYPE,
+    p_mapping_template_id IN CRM_RATE_IMPORT_BATCH.MAPPING_TEMPLATE_ID%TYPE,
+    p_source_ref IN CRM_RATE_IMPORT_BATCH.SOURCE_REF%TYPE,
+    p_received_at IN CRM_RATE_IMPORT_BATCH.RECEIVED_AT%TYPE,
+    p_batch_status IN CRM_RATE_IMPORT_BATCH.BATCH_STATUS%TYPE,
+    p_total_row_count IN CRM_RATE_IMPORT_BATCH.TOTAL_ROW_COUNT%TYPE,
+    p_error_row_count IN CRM_RATE_IMPORT_BATCH.ERROR_ROW_COUNT%TYPE,
+    p_error_summary IN CRM_RATE_IMPORT_BATCH.ERROR_SUMMARY%TYPE,
+    p_published_by_id IN CRM_RATE_IMPORT_BATCH.PUBLISHED_BY_ID%TYPE,
+    p_published_at IN CRM_RATE_IMPORT_BATCH.PUBLISHED_AT%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_RATE_IMPORT_BATCH(p_rate_import_batch_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_RATE_IMPORT_BATCH(p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_RATE_IMPORT_ROW
+  PROCEDURE SAVE_RATE_IMPORT_ROW(
+    p_rate_import_row_id IN OUT CRM_RATE_IMPORT_ROW.RATE_IMPORT_ROW_ID%TYPE,
+    p_row_version IN OUT CRM_RATE_IMPORT_ROW.ROW_VERSION%TYPE,
+    p_rate_import_batch_id IN CRM_RATE_IMPORT_ROW.RATE_IMPORT_BATCH_ID%TYPE,
+    p_row_no IN CRM_RATE_IMPORT_ROW.ROW_NO%TYPE,
+    p_raw_data_json IN CRM_RATE_IMPORT_ROW.RAW_DATA_JSON%TYPE,
+    p_service_code IN CRM_RATE_IMPORT_ROW.SERVICE_CODE%TYPE,
+    p_origin_code IN CRM_RATE_IMPORT_ROW.ORIGIN_CODE%TYPE,
+    p_destination_code IN CRM_RATE_IMPORT_ROW.DESTINATION_CODE%TYPE,
+    p_equipment_code IN CRM_RATE_IMPORT_ROW.EQUIPMENT_CODE%TYPE,
+    p_weight_break IN CRM_RATE_IMPORT_ROW.WEIGHT_BREAK%TYPE,
+    p_charge_code IN CRM_RATE_IMPORT_ROW.CHARGE_CODE%TYPE,
+    p_basis IN CRM_RATE_IMPORT_ROW.BASIS%TYPE,
+    p_rate IN CRM_RATE_IMPORT_ROW.RATE%TYPE,
+    p_currency_code IN CRM_RATE_IMPORT_ROW.CURRENCY_CODE%TYPE,
+    p_min_amount IN CRM_RATE_IMPORT_ROW.MIN_AMOUNT%TYPE,
+    p_valid_from IN CRM_RATE_IMPORT_ROW.VALID_FROM%TYPE,
+    p_valid_to IN CRM_RATE_IMPORT_ROW.VALID_TO%TYPE,
+    p_transit_days IN CRM_RATE_IMPORT_ROW.TRANSIT_DAYS%TYPE,
+    p_row_status IN CRM_RATE_IMPORT_ROW.ROW_STATUS%TYPE,
+    p_error_text IN CRM_RATE_IMPORT_ROW.ERROR_TEXT%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_RATE_IMPORT_ROW(p_rate_import_row_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_RATE_IMPORT_ROW(p_rate_import_batch_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE DELETE_RATE_IMPORT_ROW(p_rate_import_row_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER);
+
+  -- CRM_CONTRACT_RATE
+  PROCEDURE SAVE_CONTRACT_RATE(
+    p_contract_rate_id IN OUT CRM_CONTRACT_RATE.CONTRACT_RATE_ID%TYPE,
+    p_row_version IN OUT CRM_CONTRACT_RATE.ROW_VERSION%TYPE,
+    p_contract_id IN CRM_CONTRACT_RATE.CONTRACT_ID%TYPE,
+    p_service_type_id IN CRM_CONTRACT_RATE.SERVICE_TYPE_ID%TYPE,
+    p_origin_location_id IN CRM_CONTRACT_RATE.ORIGIN_LOCATION_ID%TYPE,
+    p_destination_location_id IN CRM_CONTRACT_RATE.DESTINATION_LOCATION_ID%TYPE,
+    p_equipment_type_id IN CRM_CONTRACT_RATE.EQUIPMENT_TYPE_ID%TYPE,
+    p_weight_break IN CRM_CONTRACT_RATE.WEIGHT_BREAK%TYPE,
+    p_charge_code_id IN CRM_CONTRACT_RATE.CHARGE_CODE_ID%TYPE,
+    p_basis IN CRM_CONTRACT_RATE.BASIS%TYPE,
+    p_rate IN CRM_CONTRACT_RATE.RATE%TYPE,
+    p_currency_id IN CRM_CONTRACT_RATE.CURRENCY_ID%TYPE,
+    p_min_amount IN CRM_CONTRACT_RATE.MIN_AMOUNT%TYPE,
+    p_rate_valid_from IN CRM_CONTRACT_RATE.RATE_VALID_FROM%TYPE,
+    p_rate_valid_to IN CRM_CONTRACT_RATE.RATE_VALID_TO%TYPE,
+    p_free_days IN CRM_CONTRACT_RATE.FREE_DAYS%TYPE,
+    p_transit_days IN CRM_CONTRACT_RATE.TRANSIT_DAYS%TYPE,
+    p_rate_import_batch_id IN CRM_CONTRACT_RATE.RATE_IMPORT_BATCH_ID%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_CONTRACT_RATE(p_contract_rate_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_CONTRACT_RATE(p_contract_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE DELETE_CONTRACT_RATE(p_contract_rate_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER);
+
+  -- CRM_VENDOR_RFQ
+  PROCEDURE SAVE_VENDOR_RFQ(
+    p_vendor_rfq_id IN OUT CRM_VENDOR_RFQ.VENDOR_RFQ_ID%TYPE,
+    p_row_version IN OUT CRM_VENDOR_RFQ.ROW_VERSION%TYPE,
+    p_rfq_no IN CRM_VENDOR_RFQ.RFQ_NO%TYPE,
+    p_quote_leg_id IN CRM_VENDOR_RFQ.QUOTE_LEG_ID%TYPE,
+    p_vendor_id IN CRM_VENDOR_RFQ.VENDOR_ID%TYPE,
+    p_sent_at IN CRM_VENDOR_RFQ.SENT_AT%TYPE,
+    p_reply_due_at IN CRM_VENDOR_RFQ.REPLY_DUE_AT%TYPE,
+    p_email_thread_ref IN CRM_VENDOR_RFQ.EMAIL_THREAD_REF%TYPE,
+    p_rfq_status IN CRM_VENDOR_RFQ.RFQ_STATUS%TYPE,
+    p_remarks IN CRM_VENDOR_RFQ.REMARKS%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_VENDOR_RFQ(p_vendor_rfq_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_VENDOR_RFQ(p_quote_leg_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_VENDOR_RFQ_REPLY
+  PROCEDURE SAVE_VENDOR_RFQ_REPLY(
+    p_vendor_rfq_reply_id IN OUT CRM_VENDOR_RFQ_REPLY.VENDOR_RFQ_REPLY_ID%TYPE,
+    p_row_version IN OUT CRM_VENDOR_RFQ_REPLY.ROW_VERSION%TYPE,
+    p_vendor_rfq_id IN CRM_VENDOR_RFQ_REPLY.VENDOR_RFQ_ID%TYPE,
+    p_charge_code_id IN CRM_VENDOR_RFQ_REPLY.CHARGE_CODE_ID%TYPE,
+    p_basis IN CRM_VENDOR_RFQ_REPLY.BASIS%TYPE,
+    p_rate IN CRM_VENDOR_RFQ_REPLY.RATE%TYPE,
+    p_currency_id IN CRM_VENDOR_RFQ_REPLY.CURRENCY_ID%TYPE,
+    p_min_amount IN CRM_VENDOR_RFQ_REPLY.MIN_AMOUNT%TYPE,
+    p_valid_to IN CRM_VENDOR_RFQ_REPLY.VALID_TO%TYPE,
+    p_transit_days IN CRM_VENDOR_RFQ_REPLY.TRANSIT_DAYS%TYPE,
+    p_is_selected IN CRM_VENDOR_RFQ_REPLY.IS_SELECTED%TYPE,
+    p_remarks IN CRM_VENDOR_RFQ_REPLY.REMARKS%TYPE,
+    p_user_id IN NUMBER);
+  PROCEDURE GET_VENDOR_RFQ_REPLY(p_vendor_rfq_reply_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_VENDOR_RFQ_REPLY(p_vendor_rfq_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE DELETE_VENDOR_RFQ_REPLY(p_vendor_rfq_reply_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER);
+
+  -- Contract rates in force for a lane (buy side for costing, sell side for customer contracts).
+  -- NULL filters match anything; lane-specific rows sort before generic ones.
+  PROCEDURE FIND_CONTRACT_RATES(
+    p_contract_side     IN VARCHAR2,
+    p_legal_entity_id   IN NUMBER,
+    p_party_id          IN NUMBER,
+    p_service_type_id   IN NUMBER,
+    p_origin_id         IN NUMBER,
+    p_destination_id    IN NUMBER,
+    p_equipment_type_id IN NUMBER,
+    p_as_of             IN DATE,
+    p_cur               OUT SYS_REFCURSOR);
+
+  -- Resolve codes on staged rows, flag errors, and copy valid rows into CRM_CONTRACT_RATE.
+  PROCEDURE PUBLISH_IMPORT_BATCH(
+    p_rate_import_batch_id IN NUMBER,
+    p_contract_id          IN NUMBER,
+    p_user_id              IN NUMBER,
+    p_published_count      OUT NUMBER,
+    p_error_count          OUT NUMBER);
+
+END CRM_RATE_PKG;
+/
