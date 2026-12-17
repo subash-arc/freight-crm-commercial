@@ -5,7 +5,7 @@ with revisions, role-based margin approval, buy/sell contracts and rate intake. 
 
 | Layer | Technology | Folder |
 |---|---|---|
-| Database | Oracle 19c or later, all objects prefixed `CRM_` | `db/` |
+| Database | Oracle 12c or later, all objects prefixed `CRM_` | `db/` |
 | Data access (DAL) | ODP.NET (Oracle.ManagedDataAccess.Core), stored-procedure calls only | `dotnet/src/Trident.Crm.DataAccess` |
 | Business layer | .NET 10 services, pricing, approval and lifecycle rules | `dotnet/src/Trident.Crm.Business` |
 | API | ASP.NET Core 10 controllers, JWT auth, webhooks | `dotnet/src/Trident.Crm.Api` |
