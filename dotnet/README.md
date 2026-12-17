@@ -6,7 +6,7 @@ Layers, top to bottom:
 |---|---|
 | `Trident.Crm.Api` | ASP.NET Core controllers, auth, ProblemDetails error mapping, background jobs (webhook dispatcher, nightly expiry). |
 | `Trident.Crm.Business` | Business rules: pricing (chargeable weight, FX, tax, margin), approval engine, quote lifecycle, rate intake, webhook events. |
-| `Trident.Crm.DataAccess` | DAL. Calls the `CRM_*_PKG` stored procedures through ODP.NET; never builds SQL. |
+| `Trident.Crm.DataAccess` | DAL. Calls the `CRM_*_PKG` stored procedures through ODP.NET; never builds SQL. Uses the ODP.NET Core 21c line (`3.21.x`), which can connect to Oracle 12c; the 23.x line needs a 19c or newer server, so do not upgrade it until the database is 19c or newer. |
 | `Trident.Crm.Models` | Entities (one per `CRM_` table), status constants, DTOs. |
 | `tests/Trident.Crm.Business.Tests` | Unit tests for the pure business rules (no database). |
 
@@ -26,6 +26,8 @@ Margins, approvals and lifecycle rules live in `Trident.Crm.Business`.
    ```
 
    Any setting can also come from environment variables, e.g. `Oracle__ConnectionString`.
+   For a database reached by SID rather than service name (FRTERP uses SID `frterpdb`), use a descriptor:
+   `User Id=FRTERP;Password=<password>;Data Source=(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=<host>)(PORT=1528))(CONNECT_DATA=(SID=frterpdb)))`
 3. `dotnet run --project src/Trident.Crm.Api` (listens on http://localhost:5114).
 4. API docs: http://localhost:5114/scalar (Development only).
 5. Tests: `dotnet test`.
