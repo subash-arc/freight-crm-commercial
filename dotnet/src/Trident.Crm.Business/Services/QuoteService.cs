@@ -1,0 +1,669 @@
+using Trident.Crm.Business.Approval;
+using Trident.Crm.Business.Common;
+using Trident.Crm.Business.Events;
+using Trident.Crm.Business.Lifecycle;
+using Trident.Crm.Business.Pricing;
+using Trident.Crm.DataAccess.Core;
+using Trident.Crm.DataAccess.Repositories;
+using Trident.Crm.Models.Common;
+using Trident.Crm.Models.Dtos;
+using Trident.Crm.Models.MasterData;
+using Trident.Crm.Models.Parties;
+using Trident.Crm.Models.Quotes;
+
+namespace Trident.Crm.Business.Services;
+
+/// <summary>
+/// Quote lifecycle: create, price, submit for approval, send, record the customer's answer, revise, hand over.
+/// Every state change runs in one transaction together with its outbox event.
+/// </summary>
+public sealed class QuoteService(
+    IDbSession db,
+    ICurrentUserAccessor currentUser,
+    IQuoteRepository quotes,
+    IMasterRepository master,
+    ICrudRepository<QuoteHeader> headers,
+    ICrudRepository<QuoteVersion> versions,
+    ICrudRepository<QuoteOption> options,
+    ICrudRepository<QuoteLeg> legs,
+    ICrudRepository<QuoteCharge> charges,
+    ICrudRepository<QuoteTerm> terms,
+    ICrudRepository<QuoteApproval> approvals,
+    ICrudRepository<QuoteAcceptance> acceptances,
+    ICrudRepository<QuoteStatusHistory> history,
+    ICrudRepository<LegAir> airLegs,
+    ICrudRepository<LegOcean> oceanLegs,
+    ICrudRepository<LegRoad> roadLegs,
+    ICrudRepository<LegRail> railLegs,
+    ICrudRepository<LegCustoms> customsLegs,
+    ICrudRepository<LegCourier> courierLegs,
+    ICrudRepository<Party> parties,
+    ReferenceData refData,
+    FxService fx,
+    ApprovalEngine approvalEngine,
+    IEventPublisher events)
+{
+    private const string Aggregate = "QUOTE";
+    private const int FallbackValidityDays = 14;
+
+    // ------------------------------------------------------------------ read
+
+    public Task<List<QuoteSearchRow>> SearchAsync(QuoteSearchFilter filter, CancellationToken ct = default) =>
+        quotes.SearchAsync(filter, ct);
+
+    public async Task<QuoteDetail> GetDetailAsync(long headerId, CancellationToken ct = default)
+    {
+        var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException($"Quote {headerId} was not found.");
+        return new QuoteDetail
+        {
+            Header = header,
+            Versions = await versions.ListAsync(headerId, ct: ct),
+            History = await history.ListAsync(headerId, ct: ct)
+        };
+    }
+
+    public async Task<QuoteVersionBundle> GetVersionAsync(long versionId, CancellationToken ct = default)
+    {
+        var bundle = await quotes.GetVersionBundleAsync(versionId, ct) ?? throw new NotFoundException($"Quote version {versionId} was not found.");
+        var user = await currentUser.GetAsync(ct);
+        if (!user.CanSeeBuyRates) HideBuySide(bundle);
+        return bundle;
+    }
+
+    // ------------------------------------------------------------------ create
+
+    public async Task<QuoteDetail> CreateAsync(CreateQuoteRequest req, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        var entity = (await refData.AllAsync<LegalEntity>(ct)).FirstOrDefault(e => e.LegalEntityId == req.LegalEntityId)
+                     ?? throw new BusinessRuleException("Unknown legal entity.");
+        var allowed = await AllowedCurrenciesAsync(req.LegalEntityId, ct);
+        if (allowed.Count > 0 && !allowed.Contains(req.QuoteCurrencyId))
+            throw new BusinessRuleException("This currency is not allowed for quotes from this legal entity.");
+        var customer = await parties.GetAsync(req.CustomerId, ct) ?? throw new BusinessRuleException("Unknown customer.");
+        if (customer.PartyStatus == "BLOCKED") throw new BusinessRuleException($"{customer.PartyName} is blocked.");
+
+        var services = await refData.ServiceTypesByCodeAsync(ct);
+        var requested = req.Services.Select(s => services.TryGetValue(s, out var st) ? st
+            : throw new BusinessRuleException($"Unknown service '{s}'.")).ToList();
+
+        var policies = await master.ListMarginPoliciesInForceAsync(req.LegalEntityId, DateTime.Today, ct);
+        var ctxForPolicy = new ApprovalContext { LegalEntityId = req.LegalEntityId, QuoteType = req.QuoteType, CustomerSegment = customer.CustomerSegment, Activities = [] };
+        var validityDays = requested
+            .Select(s => ApprovalEngine.PolicyFor(s.ServiceTypeId!.Value, ctxForPolicy, policies)?.DefaultValidityDays)
+            .Where(d => d is not null).Select(d => d!.Value).DefaultIfEmpty(FallbackValidityDays).Min();
+
+        var headerId = await db.InTransactionAsync(async () =>
+        {
+            var header = await headers.SaveAsync(new QuoteHeader
+            {
+                QuoteNo = await master.NextDocNoAsync(req.LegalEntityId, "QUOTE", user.UserId, ct),
+                LegalEntityId = req.LegalEntityId,
+                BranchId = req.BranchId,
+                OpportunityId = req.OpportunityId,
+                CustomerId = req.CustomerId,
+                ContactId = req.ContactId,
+                SalespersonId = req.SalespersonId,
+                OwnerUserId = user.UserId,
+                QuoteType = req.QuoteType,
+                Direction = req.Direction,
+                ServiceScope = string.Join("+", requested.Select(s => s.ServiceCode)),
+                CustomerRef = req.CustomerRef,
+                EnquiryChannel = req.EnquiryChannel,
+                EnquiryReceivedAt = req.EnquiryReceivedAt
+            }, user.UserId, ct);
+
+            var version = await versions.SaveAsync(new QuoteVersion
+            {
+                QuoteHeaderId = header.QuoteHeaderId!.Value,
+                VersionNo = 1,
+                QuoteCurrencyId = req.QuoteCurrencyId,
+                IncotermId = req.IncotermId,
+                IncotermPlace = req.IncotermPlace,
+                ValidFrom = DateTime.Today,
+                ValidTo = DateTime.Today.AddDays(validityDays),
+                CargoReadyDate = req.CargoReadyDate,
+                PaymentTermsDays = customer.CreditTermsDays,
+                FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, user.UserId, ct)
+            }, user.UserId, ct);
+            var versionId = version.QuoteVersionId!.Value;
+
+            var option = await options.SaveAsync(new QuoteOption
+            {
+                QuoteVersionId = versionId, OptionCode = "A", OptionLabel = "Option A", IsSelected = true, SortNo = 1
+            }, user.UserId, ct);
+
+            await CreateLegsAsync(versionId, option.QuoteOptionId!.Value, requested, req.Direction, user.UserId, ct);
+            await AddDefaultTermsAsync(versionId, req.LegalEntityId, requested, user.UserId, ct);
+
+            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId.Value, HeaderStatus.InPreparation, versionId, null,
+                null, null, null, null, "Quote created", user.UserId, ct);
+            await events.PublishAsync(CrmEvents.QuoteCreated, Aggregate, header.QuoteHeaderId.Value,
+                new { header.QuoteHeaderId, header.QuoteNo, header.CustomerId, header.LegalEntityId, header.OpportunityId, versionId },
+                user.UserId, ct);
+            return header.QuoteHeaderId.Value;
+        }, ct);
+
+        return await GetDetailAsync(headerId, ct);
+    }
+
+    private async Task<HashSet<long>> AllowedCurrenciesAsync(long entityId, CancellationToken ct) =>
+        (await refData.ChildrenAsync<EntityCurrency>(entityId, ct)).Select(e => e.CurrencyId).ToHashSet();
+
+    private async Task CreateLegsAsync(long versionId, long optionId, List<ServiceType> services, string direction, long userId, CancellationToken ct)
+    {
+        var seq = 0;
+        long? freightLegId = null;
+        // clearance on an import follows the main freight leg; on an export it comes first
+        var ordered = direction == "EXPORT"
+            ? services.OrderBy(s => s.ModeGroup == "CUSTOMS" ? 0 : 1).ThenBy(s => s.SortNo).ToList()
+            : services.OrderBy(s => s.ModeGroup == "CUSTOMS" ? 1 : 0).ThenBy(s => s.SortNo).ToList();
+
+        foreach (var st in ordered)
+        {
+            var leg = await legs.SaveAsync(new QuoteLeg
+            {
+                QuoteVersionId = versionId,
+                QuoteOptionId = optionId,
+                SeqNo = ++seq,
+                ServiceTypeId = st.ServiceTypeId!.Value,
+                ResponsibilitySide = st.ModeGroup is "AIR" or "OCEAN" or "RAIL" ? "MAIN" : null
+            }, userId, ct);
+            var legId = leg.QuoteLegId!.Value;
+            if (st.ModeGroup is "AIR" or "OCEAN" or "RAIL") freightLegId ??= legId;
+
+            switch (LegDetails.For(st, legId, versionId, direction))
+            {
+                case LegAir d: await airLegs.SaveAsync(d, userId, ct); break;
+                case LegOcean d: await oceanLegs.SaveAsync(d, userId, ct); break;
+                case LegRoad d: await roadLegs.SaveAsync(d, userId, ct); break;
+                case LegRail d: await railLegs.SaveAsync(d, userId, ct); break;
+                case LegCourier d: await courierLegs.SaveAsync(d, userId, ct); break;
+                case LegCustoms d: await customsLegs.SaveAsync(d, userId, ct); break;
+            }
+        }
+
+        // attach clearance legs to the freight leg they serve
+        if (freightLegId is not null)
+        {
+            foreach (var leg in await legs.ListAsync(versionId, ct: ct))
+            {
+                var st = services.First(s => s.ServiceTypeId == leg.ServiceTypeId);
+                if (st.ModeGroup != "CUSTOMS" || leg.ParentLegId is not null) continue;
+                leg.ParentLegId = freightLegId;
+                await legs.SaveAsync(leg, userId, ct);
+            }
+        }
+    }
+
+    private async Task AddDefaultTermsAsync(long versionId, long entityId, List<ServiceType> services, long userId, CancellationToken ct)
+    {
+        var serviceIds = services.Select(s => s.ServiceTypeId).ToHashSet();
+        var defaults = (await refData.AllAsync<TermTemplate>(ct))
+            .Where(t => t.IsActive && t.IsDefault)
+            .Where(t => t.LegalEntityId is null || t.LegalEntityId == entityId)
+            .Where(t => t.ServiceTypeId is null || serviceIds.Contains(t.ServiceTypeId))
+            .OrderBy(t => t.SortNo);
+        foreach (var t in defaults)
+            await terms.SaveAsync(new QuoteTerm
+            {
+                QuoteVersionId = versionId, TermTemplateId = t.TermTemplateId, TermCategory = t.TermCategory,
+                TermText = t.TermText, SortNo = t.SortNo
+            }, userId, ct);
+    }
+
+    // ------------------------------------------------------------------ edit header
+
+    public async Task<QuoteHeader> SaveHeaderAsync(QuoteHeader header, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        var current = await headers.GetAsync(header.QuoteHeaderId ?? 0, ct) ?? throw new NotFoundException("Quote not found.");
+        if (HeaderStatus.Closed.Contains(current.HeaderStatus) || current.HeaderStatus == HeaderStatus.Won)
+            throw new BusinessRuleException($"Quote {current.QuoteNo} is {QuoteLifecycle.Label(current.HeaderStatus)} and can no longer be edited.");
+        header.QuoteNo = current.QuoteNo;           // never renumbered
+        header.LegalEntityId = current.LegalEntityId; // the issuing entity is fixed at creation
+        header.OwnerUserId = current.OwnerUserId;
+        return await headers.SaveAsync(header, user.UserId, ct);
+    }
+
+    // ------------------------------------------------------------------ pricing
+
+    /// <summary>Recalculate chargeable quantities, VAT codes, amounts, margins and totals of a draft version.</summary>
+    public async Task<QuoteVersionBundle> RecalculateAsync(long versionId, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(() => RecalculateCoreAsync(versionId, user.UserId, ct), ct);
+        return await GetVersionAsync(versionId, ct);
+    }
+
+    private async Task<(QuoteVersionBundle Bundle, QuoteCalculationResult Result)> RecalculateCoreAsync(long versionId, long userId, CancellationToken ct)
+    {
+        var b = await quotes.GetVersionBundleAsync(versionId, ct) ?? throw new NotFoundException($"Quote version {versionId} was not found.");
+        if (b.Version.VersionStatus != VersionStatus.Draft)
+            throw new BusinessRuleException("Only draft versions are recalculated; create a revision to change prices.");
+        var header = await headers.GetAsync(b.Version.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+        var entity = (await refData.AllAsync<LegalEntity>(ct)).First(e => e.LegalEntityId == header.LegalEntityId);
+
+        if (b.Version.FxSnapshotId is null)
+        {
+            b.Version.FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, userId, ct);
+            var saved = await versions.SaveAsync(b.Version, userId, ct);
+            b.Version.RowVersion = saved.RowVersion;
+        }
+        var fxTable = await fx.LoadAsync(b.Version.FxSnapshotId.Value, ct);
+
+        await ApplyChargeableQuantitiesAsync(b, ct);
+        await AssignTaxCodesAsync(b, header, entity, ct);
+
+        var taxRates = (await refData.AllAsync<TaxCode>(ct)).ToDictionary(t => t.TaxCodeId!.Value, t => t.RatePct);
+        var result = QuoteCalculator.Calculate(b, fxTable, taxRates);
+
+        foreach (var c in b.Charges) await charges.SaveAsync(c, userId, ct);
+        foreach (var l in b.Legs) await legs.SaveAsync(l, userId, ct);
+        foreach (var o in b.Options) await options.SaveAsync(o, userId, ct);
+        foreach (var a in b.Air) await airLegs.SaveAsync(a, userId, ct);
+        foreach (var c in b.Courier) await courierLegs.SaveAsync(c, userId, ct);
+        await quotes.UpdateVersionTotalsAsync(b.Version, userId, ct);
+        return (b, result);
+    }
+
+    /// <summary>
+    /// Fills chargeable quantity on each leg from the cargo lines and equipment, then sets the quantity of charges
+    /// whose basis follows the cargo (per chargeable kg, W/M, kg, CBM, container, truck).
+    /// </summary>
+    private async Task ApplyChargeableQuantitiesAsync(QuoteVersionBundle b, CancellationToken ct)
+    {
+        var services = await refData.ServiceTypesAsync(ct);
+        var equipment = (await refData.AllAsync<EquipmentType>(ct)).ToDictionary(e => e.EquipmentTypeId!.Value);
+        var kg = b.Cargo.Sum(c => c.GrossWeightKg ?? 0m);
+        var cbm = b.Cargo.Sum(c => ChargeableWeightCalculator.LineVolumeCbm(c.VolumeCbm, c.LengthCm, c.WidthCm, c.HeightCm, c.PackageCount));
+
+        foreach (var leg in b.Legs)
+        {
+            var st = services[leg.ServiceTypeId];
+            var legEquipment = b.Equipment.Where(e => e.QuoteLegId == leg.QuoteLegId).ToList();
+            var containers = legEquipment.Where(e => equipment[e.EquipmentTypeId].EquipmentClass == "CONTAINER").Sum(e => e.Quantity);
+            var trucks = legEquipment.Where(e => equipment[e.EquipmentTypeId].EquipmentClass == "TRUCK").Sum(e => e.Quantity);
+            decimal? chargeableKg = null;
+
+            switch (st.ServiceCode)
+            {
+                case "AIR":
+                    var air = b.Air.FirstOrDefault(a => a.QuoteLegId == leg.QuoteLegId);
+                    var divisor = air?.VolumetricDivisor ?? st.VolumetricDivisor ?? 6000m;
+                    chargeableKg = kg + cbm == 0 ? null : ChargeableWeightCalculator.AirChargeableKg(kg, cbm, divisor);
+                    if (air is not null)
+                    {
+                        air.ActualWeightKg = kg;
+                        air.VolumeWeightKg = Money.Round(ChargeableWeightCalculator.VolumetricWeightKg(cbm, divisor));
+                        air.ChargeableWeightKg = chargeableKg;
+                    }
+                    (leg.ChargeableQty, leg.ChargeableUom) = (chargeableKg, "KG");
+                    break;
+                case "COURIER":
+                    var cr = b.Courier.FirstOrDefault(a => a.QuoteLegId == leg.QuoteLegId);
+                    chargeableKg = kg + cbm == 0 ? null : ChargeableWeightCalculator.AirChargeableKg(kg, cbm, cr?.VolumetricDivisor ?? 5000m);
+                    if (cr is not null) cr.ChargeableWeightKg = chargeableKg;
+                    (leg.ChargeableQty, leg.ChargeableUom) = (chargeableKg, "KG");
+                    break;
+                case "OCEAN_LCL":
+                    (leg.ChargeableQty, leg.ChargeableUom) = (kg + cbm == 0 ? null : ChargeableWeightCalculator.LclRevenueTons(kg, cbm), "WM");
+                    break;
+                case "ROAD_LTL":
+                    chargeableKg = kg + cbm == 0 ? null : ChargeableWeightCalculator.RoadChargeableKg(kg, cbm, st.CbmToKgFactor ?? 333m);
+                    (leg.ChargeableQty, leg.ChargeableUom) = (chargeableKg, "KG");
+                    break;
+                default:
+                    if (containers > 0) (leg.ChargeableQty, leg.ChargeableUom) = (containers, "CONTAINER");
+                    else if (trucks > 0) (leg.ChargeableQty, leg.ChargeableUom) = (trucks, "TRUCK");
+                    break;
+            }
+
+            foreach (var c in b.Charges.Where(c => c.QuoteLegId == leg.QuoteLegId))
+            {
+                decimal? q = c.Basis switch
+                {
+                    "PER_CHARGEABLE_KG" => chargeableKg ?? (leg.ChargeableUom == "KG" ? leg.ChargeableQty : null),
+                    "PER_WM" => leg.ChargeableUom == "WM" ? leg.ChargeableQty : null,
+                    "PER_KG" => kg > 0 ? kg : null,
+                    "PER_CBM" => cbm > 0 ? Money.Round(cbm, 3) : null,
+                    "PER_CONTAINER" => containers > 0 ? containers : null,
+                    "PER_TRUCK" => trucks > 0 ? trucks : null,
+                    _ => null
+                };
+                if (q is not null) c.Quantity = q.Value;
+            }
+        }
+    }
+
+    private async Task AssignTaxCodesAsync(QuoteVersionBundle b, QuoteHeader header, LegalEntity entity, CancellationToken ct)
+    {
+        var rules = await refData.AllAsync<TaxRule>(ct);
+        var services = await refData.ServiceTypesAsync(ct);
+        var locations = (await refData.AllAsync<Location>(ct)).ToDictionary(l => l.LocationId!.Value);
+        var customer = await parties.GetAsync(header.CustomerId, ct);
+        var vatRegistered = !string.IsNullOrWhiteSpace(customer?.VatRegNo);
+
+        foreach (var c in b.Charges.Where(c => c.TaxCodeId is null))
+        {
+            var leg = b.Legs.First(l => l.QuoteLegId == c.QuoteLegId);
+            var st = services[leg.ServiceTypeId];
+            long? o = leg.OriginLocationId is { } oid && locations.TryGetValue(oid, out var lo) ? lo.CountryId : null;
+            long? d = leg.DestinationLocationId is { } did && locations.TryGetValue(did, out var ld) ? ld.CountryId : null;
+            var place = TaxResolver.PlaceOfSupply(st.ModeGroup, o, d);
+            c.TaxCodeId = TaxResolver.Resolve(rules, entity.CountryId, c.ChargeCategory, leg.ServiceTypeId, place, vatRegistered);
+        }
+    }
+
+    public async Task<QuoteVersionBundle> RefreshFxAsync(long versionId, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            if (v.VersionStatus != VersionStatus.Draft) throw new BusinessRuleException("FX can only be refreshed on a draft version.");
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+            var entity = (await refData.AllAsync<LegalEntity>(ct)).First(e => e.LegalEntityId == header.LegalEntityId);
+            v.FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, user.UserId, ct);
+            await versions.SaveAsync(v, user.UserId, ct);
+            await RecalculateCoreAsync(versionId, user.UserId, ct);
+        }, ct);
+        return await GetVersionAsync(versionId, ct);
+    }
+
+    // ------------------------------------------------------------------ approval
+
+    public async Task<SubmitResult> SubmitAsync(long versionId, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        return await db.InTransactionAsync(async () =>
+        {
+            var (b, calc) = await RecalculateCoreAsync(versionId, user.UserId, ct);
+            var v = b.Version;
+            QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.PendingApproval);
+            if (!b.Charges.Any(c => QuoteCalculator.IsIncluded(c) && c.SellRate is not null))
+                throw new BusinessRuleException("Add at least one priced charge before submitting.");
+
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+            var customer = await parties.GetAsync(header.CustomerId, ct) ?? throw new NotFoundException("Customer not found.");
+            var fxTable = await fx.LoadAsync(v.FxSnapshotId!.Value, ct);
+
+            decimal? creditLimitBase = null;
+            decimal outstandingBase = 0m;
+            if (customer.CreditLimit is { } limit)
+            {
+                var ccy = customer.CreditCurrencyId ?? fxTable.BaseCurrencyId;
+                if (fxTable.Has(ccy))
+                {
+                    creditLimitBase = fxTable.SellToBase(limit, ccy);
+                    outstandingBase = fxTable.SellToBase(customer.OutstandingAmount ?? 0m, ccy);
+                }
+            }
+
+            var ctx = new ApprovalContext
+            {
+                LegalEntityId = header.LegalEntityId,
+                QuoteType = header.QuoteType,
+                CustomerSegment = customer.CustomerSegment,
+                Activities = calc.Activities,
+                TotalMarginBase = v.MarginBase ?? 0m,
+                TotalSellBase = (v.TotalSellBase ?? 0m) - (v.TotalPassThroughBase ?? 0m),
+                ValidityDays = (v.ValidTo - v.ValidFrom).Days,
+                PaymentTermsDays = v.PaymentTermsDays,
+                CustomerCreditTermsDays = customer.CreditTermsDays,
+                CreditLimitBase = creditLimitBase,
+                OutstandingBase = outstandingBase,
+                HasManualBuyRate = b.Charges.Any(c => c.BuySource == "MANUAL"),
+                CreatorLineManagerId = user.LineManagerId
+            };
+            var rules = await refData.AllAsync<ApprovalRule>(ct);
+            var policies = await master.ListMarginPoliciesInForceAsync(header.LegalEntityId, DateTime.Today, ct);
+            var names = (await refData.ServiceTypesAsync(ct)).ToDictionary(kv => kv.Key, kv => kv.Value.ServiceName);
+            var steps = approvalEngine.Evaluate(ctx, rules, policies, names);
+
+            // an earlier round of approvals never carries over
+            foreach (var old in b.Approvals.Where(a => a.Decision == ApprovalDecision.Pending))
+            {
+                old.Decision = ApprovalDecision.Cancelled;
+                await approvals.SaveAsync(old, user.UserId, ct);
+            }
+
+            if (steps.Count == 0)
+            {
+                await quotes.SetVersionStatusAsync(versionId, VersionStatus.Released, ApprovalStatus.NotRequired, null, "No approval required", user.UserId, ct);
+                await events.PublishAsync(CrmEvents.VersionReleased, Aggregate, header.QuoteHeaderId!.Value,
+                    new { header.QuoteNo, versionId, v.VersionNo, v.MarginPct }, user.UserId, ct);
+                return new SubmitResult(VersionStatus.Released, ApprovalStatus.NotRequired, []);
+            }
+
+            foreach (var s in steps)
+            {
+                await approvals.SaveAsync(new QuoteApproval
+                {
+                    QuoteVersionId = versionId, ApprovalRuleId = s.ApprovalRuleId, StepNo = s.StepNo,
+                    RequiredRoleId = s.RequiredRoleId, AssignedToId = s.AssignedToId, TriggerReason = Truncate(s.Reason, 500)
+                }, user.UserId, ct);
+            }
+            await quotes.SetVersionStatusAsync(versionId, VersionStatus.PendingApproval, ApprovalStatus.Pending, null,
+                string.Join(" | ", steps.Select(s => s.Reason)), user.UserId, ct);
+            await events.PublishAsync(CrmEvents.ApprovalRequested, Aggregate, header.QuoteHeaderId!.Value,
+                new { header.QuoteNo, versionId, v.VersionNo, v.MarginPct, steps }, user.UserId, ct);
+            return new SubmitResult(VersionStatus.PendingApproval, ApprovalStatus.Pending, steps.Select(s => s.Reason).ToList());
+        }, ct);
+    }
+
+    /// <summary>Pull a version back to draft (from pending approval or released) to change it; open approvals are cancelled.</summary>
+    public async Task ReopenAsync(long versionId, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Draft);
+            foreach (var a in (await approvals.ListAsync(versionId, ct: ct)).Where(a => a.Decision == ApprovalDecision.Pending))
+            {
+                a.Decision = ApprovalDecision.Cancelled;
+                await approvals.SaveAsync(a, user.UserId, ct);
+            }
+            await quotes.SetVersionStatusAsync(versionId, VersionStatus.Draft, ApprovalStatus.NotSubmitted, null, "Reopened for editing", user.UserId, ct);
+        }, ct);
+    }
+
+    // ------------------------------------------------------------------ customer facing
+
+    public async Task SendAsync(long versionId, SendRequest req, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Sent);
+            if (v.ValidTo < DateTime.Today) throw new BusinessRuleException("The validity date has passed. Reopen the version and extend it.");
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+
+            // the customer holds one live version at a time
+            foreach (var other in (await versions.ListAsync(v.QuoteHeaderId, ct: ct))
+                         .Where(o => o.QuoteVersionId != versionId && VersionStatus.Live.Contains(o.VersionStatus)))
+                await quotes.SetVersionStatusAsync(other.QuoteVersionId!.Value, VersionStatus.Superseded, null, null,
+                    $"Superseded by v{v.VersionNo}", user.UserId, ct);
+
+            await quotes.SetVersionStatusAsync(versionId, VersionStatus.Sent, null, req.SentTo, req.Remarks, user.UserId, ct);
+            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, QuoteLifecycle.HeaderStatusAfterSend(v.VersionNo),
+                versionId, null, null, null, null, null, $"v{v.VersionNo} sent", user.UserId, ct);
+            await events.PublishAsync(CrmEvents.VersionSent, Aggregate, header.QuoteHeaderId.Value,
+                new { header.QuoteNo, versionId, v.VersionNo, req.SentTo, v.ValidTo, v.TotalSellQuoteCcy, v.QuoteCurrencyId },
+                user.UserId, ct);
+        }, ct);
+    }
+
+    public async Task RespondAsync(long versionId, CustomerResponseRequest req, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+            var headerId = header.QuoteHeaderId!.Value;
+
+            switch (req.Response)
+            {
+                case VersionStatus.Accepted:
+                {
+                    QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Accepted);
+                    if (v.ValidTo < DateTime.Today) throw new BusinessRuleException("This version has expired; send a revision before accepting.");
+                    var opts = await options.ListAsync(versionId, ct: ct);
+                    var optionId = req.QuoteOptionId ?? opts.FirstOrDefault(o => o.IsSelected)?.QuoteOptionId
+                                   ?? (opts.Count == 1 ? opts[0].QuoteOptionId : null)
+                                   ?? throw new BusinessRuleException("Choose which option the customer accepted.");
+                    if (opts.All(o => o.QuoteOptionId != optionId)) throw new BusinessRuleException("That option is not part of this version.");
+                    await acceptances.SaveAsync(new QuoteAcceptance
+                    {
+                        QuoteVersionId = versionId, QuoteOptionId = optionId, AcceptedByName = req.AcceptedByName,
+                        AcceptanceChannel = req.AcceptanceChannel, CustomerPoRef = req.CustomerPoRef,
+                        AcceptedAt = DateTime.UtcNow, Remarks = req.Remarks
+                    }, user.UserId, ct);
+                    await quotes.SetVersionStatusAsync(versionId, VersionStatus.Accepted, null, null, req.Remarks, user.UserId, ct);
+                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Won, versionId, versionId, null, null, null, null,
+                        $"v{v.VersionNo} accepted", user.UserId, ct);
+                    await events.PublishAsync(CrmEvents.QuoteAccepted, Aggregate, headerId,
+                        new { header.QuoteNo, header.CustomerId, versionId, v.VersionNo, optionId, req.CustomerPoRef, header.QuoteType },
+                        user.UserId, ct);
+                    break;
+                }
+                case VersionStatus.Declined:
+                    QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Declined);
+                    await quotes.SetVersionStatusAsync(versionId, VersionStatus.Declined, null, null, req.Remarks, user.UserId, ct);
+                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Lost, null, null, req.LostReason ?? "OTHER", req.Remarks,
+                        req.CompetitorName, null, $"v{v.VersionNo} declined", user.UserId, ct);
+                    await events.PublishAsync(CrmEvents.QuoteLost, Aggregate, headerId,
+                        new { header.QuoteNo, versionId, req.LostReason, req.CompetitorName }, user.UserId, ct);
+                    break;
+                case VersionStatus.Countered:
+                    QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Countered);
+                    await quotes.SetVersionStatusAsync(versionId, VersionStatus.Countered, null, null, req.Remarks, user.UserId, ct);
+                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Negotiating, null, null, null, null, null, null,
+                        $"Customer countered v{v.VersionNo}", user.UserId, ct);
+                    await events.PublishAsync(CrmEvents.CustomerCountered, Aggregate, headerId,
+                        new { header.QuoteNo, versionId, req.Remarks }, user.UserId, ct);
+                    break;
+                default:
+                    throw new BusinessRuleException("Response must be ACCEPTED, DECLINED or COUNTERED.");
+            }
+        }, ct);
+    }
+
+    /// <summary>Start a new revision from a sent or countered version. Only one internal version may exist at a time.</summary>
+    public async Task<long> ReviseAsync(long versionId, ReviseRequest req, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        if (string.IsNullOrWhiteSpace(req.Reason)) throw new BusinessRuleException("Give a reason for the revision.");
+        return await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            if (!VersionStatus.Live.Contains(v.VersionStatus))
+                throw new BusinessRuleException("Only a sent or countered version can be revised. Reopen a draft instead.");
+            var all = await versions.ListAsync(v.QuoteHeaderId, ct: ct);
+            if (all.Any(o => VersionStatus.Internal.Contains(o.VersionStatus)))
+                throw new BusinessRuleException("A revision is already being prepared for this quote.");
+
+            var newId = await quotes.CloneVersionAsync(versionId, all.Max(o => o.VersionNo) + 1, req.Reason, user.UserId, ct);
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, HeaderStatus.Negotiating, newId, null,
+                null, null, null, null, $"Revision started: {req.Reason}", user.UserId, ct);
+            await events.PublishAsync(CrmEvents.VersionRevised, Aggregate, header.QuoteHeaderId.Value,
+                new { header.QuoteNo, fromVersionId = versionId, newVersionId = newId, req.Reason }, user.UserId, ct);
+            return newId;
+        }, ct);
+    }
+
+    public async Task MarkLostAsync(long headerId, MarkLostRequest req, CancellationToken ct = default) =>
+        await CloseAsync(headerId, HeaderStatus.Lost, VersionStatus.Declined, req.LostReason, req.Remarks, req.CompetitorName, CrmEvents.QuoteLost, ct);
+
+    public async Task CancelAsync(long headerId, string? remarks, CancellationToken ct = default) =>
+        await CloseAsync(headerId, HeaderStatus.Cancelled, VersionStatus.Withdrawn, null, remarks, null, CrmEvents.QuoteCancelled, ct);
+
+    private async Task CloseAsync(long headerId, string headerStatus, string liveVersionStatus, string? reason, string? remarks,
+        string? competitor, string eventType, CancellationToken ct)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException("Quote not found.");
+            if (HeaderStatus.Closed.Contains(header.HeaderStatus) || header.HeaderStatus == HeaderStatus.Won)
+                throw new BusinessRuleException($"Quote {header.QuoteNo} is already {QuoteLifecycle.Label(header.HeaderStatus)}.");
+            foreach (var v in await versions.ListAsync(headerId, ct: ct))
+            {
+                var target = VersionStatus.Live.Contains(v.VersionStatus) ? liveVersionStatus
+                    : VersionStatus.Internal.Contains(v.VersionStatus) ? VersionStatus.Withdrawn : null;
+                if (target is not null)
+                    await quotes.SetVersionStatusAsync(v.QuoteVersionId!.Value, target, null, null, remarks, user.UserId, ct);
+            }
+            await quotes.SetHeaderStatusAsync(headerId, headerStatus, null, null, reason, remarks, competitor, null, remarks, user.UserId, ct);
+            await events.PublishAsync(eventType, Aggregate, headerId, new { header.QuoteNo, reason, remarks, competitor }, user.UserId, ct);
+        }, ct);
+    }
+
+    /// <summary>
+    /// Hand a won quote to Operations. The event carries the accepted version in full so the job can be created
+    /// from it (legs are copied to the job, not referenced).
+    /// </summary>
+    public async Task HandoverAsync(long headerId, HandoverRequest req, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException("Quote not found.");
+            if (header.HeaderStatus != HeaderStatus.Won || header.ApprovedVersionId is null)
+                throw new BusinessRuleException("Only a won quote can be handed over to Operations.");
+            var bundle = await quotes.GetVersionBundleAsync(header.ApprovedVersionId.Value, ct);
+            var acceptance = (await acceptances.ListAsync(header.ApprovedVersionId.Value, ct: ct)).FirstOrDefault();
+            await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.HandedOver, null, null, null, null, null, req.JobRef,
+                req.Remarks ?? "Handed over to Operations", user.UserId, ct);
+            await events.PublishAsync(CrmEvents.HandoverRequested, Aggregate, headerId,
+                new { header.QuoteNo, header.CustomerId, header.LegalEntityId, req.JobRef, acceptance, version = bundle },
+                user.UserId, ct);
+        }, ct);
+    }
+
+    /// <summary>Nightly: sent or countered versions past their validity become EXPIRED (and so does the quote if it was the live one).</summary>
+    public async Task<int> ExpireDueAsync(long systemUserId, CancellationToken ct = default)
+    {
+        var due = await quotes.ListVersionsToExpireAsync(DateTime.Today, ct);
+        foreach (var row in due)
+        {
+            await db.InTransactionAsync(async () =>
+            {
+                await quotes.SetVersionStatusAsync(row.QuoteVersionId, VersionStatus.Expired, null, null, "Validity ended", systemUserId, ct);
+                var header = await headers.GetAsync(row.QuoteHeaderId, ct);
+                if (header?.CurrentVersionId == row.QuoteVersionId && !HeaderStatus.Closed.Contains(header.HeaderStatus))
+                    await quotes.SetHeaderStatusAsync(row.QuoteHeaderId, HeaderStatus.Expired, null, null, null, null, null, null,
+                        $"v{row.VersionNo} expired", systemUserId, ct);
+                await events.PublishAsync(CrmEvents.QuoteExpired, Aggregate, row.QuoteHeaderId,
+                    new { row.QuoteVersionId, row.VersionNo, row.ValidTo }, systemUserId, ct);
+            }, ct);
+        }
+        return due.Count;
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private async Task<QuoteVersion> RequireVersionAsync(long versionId, CancellationToken ct) =>
+        await versions.GetAsync(versionId, ct) ?? throw new NotFoundException($"Quote version {versionId} was not found.");
+
+    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+
+    /// <summary>Roles without CAN_SEE_BUY_RATES get sell prices only.</summary>
+    private static void HideBuySide(QuoteVersionBundle b)
+    {
+        foreach (var c in b.Charges)
+        {
+            c.BuyRate = c.BuyAmount = c.BuyAmountBase = c.BuyMinAmount = c.MarginBase = null;
+            c.BuyCurrencyId = c.VendorId = null;
+            c.BuySource = c.BuySourceRef = null;
+        }
+        foreach (var l in b.Legs) l.LegBuyBase = null;
+        foreach (var o in b.Options) { o.TotalBuyBase = o.MarginBase = null; o.MarginPct = null; }
+        b.Version.TotalBuyBase = b.Version.MarginBase = null;
+        b.Version.MarginPct = null;
+    }
+}
