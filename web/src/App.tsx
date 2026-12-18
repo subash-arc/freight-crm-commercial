@@ -1,0 +1,54 @@
+import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { auth } from './api/client'
+import { quotesApi } from './api/endpoints'
+import QuotesPage from './pages/QuotesPage'
+import NewQuotePage from './pages/NewQuotePage'
+import QuotePage from './pages/QuotePage'
+import ApprovalsPage from './pages/ApprovalsPage'
+import RatesPage from './pages/RatesPage'
+import MasterDataPage from './pages/MasterDataPage'
+import EntityPage from './pages/EntityPage'
+
+const DEV_USERS = ['clerk.dxb', 'sup.dxb', 'hod.dxb', 'gm.dxb', 'admin']
+
+export default function App() {
+  const qc = useQueryClient()
+  const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
+  const inbox = useQuery({ queryKey: ['inbox'], queryFn: quotesApi.inbox, refetchInterval: 60_000 })
+
+  return (
+    <div className="shell">
+      <aside className="nav">
+        <div className="brand">Freight CRM<small>Commercial</small></div>
+        <NavLink to="/quotes">Quotes</NavLink>
+        <NavLink to="/approvals">Approvals {inbox.data?.length ? <span className="count">{inbox.data.length}</span> : null}</NavLink>
+        <NavLink to="/rates">Buy rates</NavLink>
+        <NavLink to="/data">Master data</NavLink>
+        <div className="spacer" />
+        {!auth.token && (
+          <label className="dev-user" title="Development sign-in (X-Dev-User header)">
+            <span>Signed in as</span>
+            <select defaultValue={auth.devUser} onChange={e => { auth.devUser = e.target.value; qc.invalidateQueries() }}>
+              {DEV_USERS.map(u => <option key={u}>{u}</option>)}
+            </select>
+          </label>
+        )}
+        {me.data && <div className="who">{me.data.fullName}<small>{me.data.roles.map(r => r.roleCode).join(', ')}</small></div>}
+        {me.error && <div className="who error-text">Not a CRM user</div>}
+      </aside>
+      <main className="content">
+        <Routes>
+          <Route path="/" element={<Navigate to="/quotes" replace />} />
+          <Route path="/quotes" element={<QuotesPage />} />
+          <Route path="/quotes/new" element={<NewQuotePage />} />
+          <Route path="/quotes/:id" element={<QuotePage />} />
+          <Route path="/approvals" element={<ApprovalsPage />} />
+          <Route path="/rates" element={<RatesPage />} />
+          <Route path="/data" element={<MasterDataPage />} />
+          <Route path="/data/:route" element={<EntityPage />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}

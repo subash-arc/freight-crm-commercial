@@ -1,0 +1,81 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { entitiesApi, quotesApi } from '../api/endpoints'
+import type { Contract, RateImportBatch, RateImportRow } from '../api/types'
+import { RefSelect } from '../components/FieldInput'
+import { useLookupMap } from '../components/hooks'
+import { Badge, ErrorBox, Section, fmt } from '../components/ui'
+
+/** Buy-rate intake: upload a vendor sheet, review the parsed rows, publish into a vendor contract. */
+export default function RatesPage() {
+  const qc = useQueryClient()
+  const parties = useLookupMap('party')
+  const batches = useQuery({ queryKey: ['batches'], queryFn: () => entitiesApi.list<RateImportBatch>('rate-import-batch') })
+  const contracts = useQuery({ queryKey: ['contracts'], queryFn: () => entitiesApi.list<Contract>('contract') })
+  const [file, setFile] = useState<File | null>(null)
+  const [vendorId, setVendorId] = useState<number | null>(null)
+  const [templateId, setTemplateId] = useState<number | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
+  const rows = useQuery({ queryKey: ['batch-rows', open], enabled: open != null,
+    queryFn: () => entitiesApi.list<RateImportRow>('rate-import-row', { parentId: open! }) })
+
+  const upload = useMutation({
+    mutationFn: async () => {
+      const me = await quotesApi.me()
+      const f = new FormData()
+      f.append('file', file!); f.append('legalEntityId', String(me.legalEntityId))
+      if (vendorId) f.append('vendorId', String(vendorId))
+      if (templateId) f.append('templateId', String(templateId))
+      return quotesApi.uploadRates(f)
+    },
+    onSuccess: b => { qc.invalidateQueries({ queryKey: ['batches'] }); setOpen(b.rateImportBatchId ?? null) },
+  })
+  const publish = useMutation({
+    mutationFn: (a: { batchId: number; contractId: number }) => quotesApi.publishBatch(a.batchId, a.contractId),
+    onSuccess: r => { alert(`${r.published} rates published, ${r.errors} rows with errors`); qc.invalidateQueries({ queryKey: ['batches'] }) },
+  })
+
+  return (
+    <>
+      <div className="page-head"><h2>Buy rates</h2></div>
+      <Section title="Upload a vendor rate sheet (.xlsx)">
+        <div className="row gap wrap">
+          <input type="file" accept=".xlsx" onChange={e => setFile(e.target.files?.[0] ?? null)} />
+          <label className="inline">Vendor <RefSelect entity="party" value={vendorId} filter={r => !!r.isVendor} onChange={setVendorId} /></label>
+          <label className="inline">Mapping template <RefSelect entity="rateMappingTemplate" value={templateId} onChange={setTemplateId} /></label>
+          <button className="btn primary" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>Upload</button>
+        </div>
+        <p className="muted small">Without a template, use these column headers: SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, EQUIPMENT_CODE,
+          WEIGHT_BREAK, CHARGE_CODE, BASIS, RATE, CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS. Carrier portals and email
+          parsers can post the same rows to the inbound webhook.</p>
+        <ErrorBox error={upload.error ?? publish.error} />
+      </Section>
+      <Section title="Batches">
+        <table className="grid">
+          <thead><tr><th>Batch</th><th>Source</th><th>Vendor</th><th>Received</th><th>Status</th><th className="num">Rows</th><th className="num">Errors</th><th /></tr></thead>
+          <tbody>{batches.data?.map(b => (
+            <tr key={b.rateImportBatchId}>
+              <td><a onClick={() => setOpen(b.rateImportBatchId!)}>{b.batchNo}</a></td><td>{b.sourceType.replace(/_/g, ' ').toLowerCase()}</td>
+              <td>{b.vendorId ? parties.get(b.vendorId) : ''}</td><td>{fmt.date(b.receivedAt)}</td><td><Badge value={b.batchStatus} /></td>
+              <td className="num">{b.totalRowCount}</td><td className="num">{b.errorRowCount}</td>
+              <td>{b.batchStatus !== 'PUBLISHED' && b.batchStatus !== 'REJECTED' && (
+                <select defaultValue="" onChange={e => e.target.value && publish.mutate({ batchId: b.rateImportBatchId!, contractId: Number(e.target.value) })}>
+                  <option value="">Publish into contract…</option>
+                  {contracts.data?.filter(c => c.contractSide === 'BUY').map(c => <option key={c.contractId} value={c.contractId!}>{c.contractNo} · {parties.get(c.partyId)}</option>)}
+                </select>)}</td>
+            </tr>))}</tbody>
+        </table>
+      </Section>
+      {open != null && rows.data && (
+        <Section title="Rows" actions={<button className="btn small" onClick={() => setOpen(null)}>Close</button>}>
+          <table className="grid"><thead><tr><th>#</th><th>Service</th><th>Origin</th><th>Destination</th><th>Equipment</th><th>Charge</th>
+            <th className="num">Rate</th><th>Ccy</th><th>Status</th><th>Error</th></tr></thead>
+            <tbody>{rows.data.map(r => (
+              <tr key={r.rateImportRowId}><td>{r.rowNo}</td><td>{r.serviceCode}</td><td>{r.originCode}</td><td>{r.destinationCode}</td>
+                <td>{r.equipmentCode}</td><td>{r.chargeCode}</td><td className="num">{r.rate}</td><td>{r.currencyCode}</td>
+                <td><Badge value={r.rowStatus} /></td><td className="error-text">{r.errorText}</td></tr>))}</tbody></table>
+        </Section>
+      )}
+    </>
+  )
+}
