@@ -130,7 +130,7 @@ textarea { min-height: 60px; resize: vertical; }
 }
 
 /* charge lines: keep the charge name, side and unit readable */
-.grid.edit td.col-chargeCodeId { min-width: 13rem; }
-.grid.edit td.col-chargeSide { min-width: 9rem; }
+.grid.edit td.col-chargeCodeId { min-width: 17rem; }
+.grid.edit td.col-chargeSide { min-width: 11rem; }
 .grid.edit td.col-basis { min-width: 8rem; }
 .grid.edit td.col-description { min-width: 10rem; }
