@@ -40,6 +40,7 @@ public sealed class QuoteService(
     ICrudRepository<Party> parties,
     ReferenceData refData,
     FxService fx,
+    QuoteTemplateService templates,
     ApprovalEngine approvalEngine,
     IEventPublisher events)
 {
@@ -83,15 +84,20 @@ public sealed class QuoteService(
         var customer = await parties.GetAsync(req.CustomerId, ct) ?? throw new BusinessRuleException("Unknown customer.");
         if (customer.PartyStatus == "BLOCKED") throw new BusinessRuleException($"{customer.PartyName} is blocked.");
 
+        var template = req.QuoteTemplateId is { } templateId
+            ? await templates.GetForQuoteAsync(templateId, req.LegalEntityId, req.CustomerId, ct) : null;
+        var warnings = new List<string>();
         var services = await refData.ServiceTypesByCodeAsync(ct);
         var requested = req.Services.Select(s => services.TryGetValue(s, out var st) ? st
             : throw new BusinessRuleException($"Unknown service '{s}'.")).ToList();
+        if (template is not null) requested = await MergeTemplateServicesAsync(template, requested, warnings, ct);
 
         var policies = await master.ListMarginPoliciesInForceAsync(req.LegalEntityId, DateTime.Today, ct);
         var ctxForPolicy = new ApprovalContext { LegalEntityId = req.LegalEntityId, QuoteType = req.QuoteType, CustomerSegment = customer.CustomerSegment, Activities = [] };
         var validityDays = requested
             .Select(s => ApprovalEngine.PolicyFor(s.ServiceTypeId!.Value, ctxForPolicy, policies)?.DefaultValidityDays)
             .Where(d => d is not null).Select(d => d!.Value).DefaultIfEmpty(FallbackValidityDays).Min();
+        validityDays = template?.Template.ValidityDays ?? validityDays;
 
         var headerId = await db.InTransactionAsync(async () =>
         {
@@ -123,7 +129,8 @@ public sealed class QuoteService(
                 ValidFrom = DateTime.Today,
                 ValidTo = DateTime.Today.AddDays(validityDays),
                 CargoReadyDate = req.CargoReadyDate,
-                PaymentTermsDays = customer.CreditTermsDays,
+                PaymentTermsDays = template?.Template.PaymentTermsDays ?? customer.CreditTermsDays,
+                Remarks = template?.Template.Remarks,
                 FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, user.UserId, ct)
             }, user.UserId, ct);
             var versionId = version.QuoteVersionId!.Value;
@@ -133,27 +140,63 @@ public sealed class QuoteService(
                 QuoteVersionId = versionId, OptionCode = "A", OptionLabel = "Option A", IsSelected = true, SortNo = 1
             }, user.UserId, ct);
 
-            await CreateLegsAsync(versionId, option.QuoteOptionId!.Value, requested, req.Direction, user.UserId, ct);
-            await AddDefaultTermsAsync(versionId, req.LegalEntityId, requested, user.UserId, ct);
+            var optionId = option.QuoteOptionId!.Value;
+            if (template is null)
+            {
+                await CreateLegsAsync(versionId, optionId, requested, req.Direction, 0, null, user.UserId, ct);
+                await AddDefaultTermsAsync(versionId, req.LegalEntityId, requested, user.UserId, ct);
+            }
+            else
+            {
+                var applied = await templates.ApplyAsync(template, version, optionId, req.Direction,
+                    requested.Select(s => s.ServiceTypeId!.Value).ToHashSet(), user.UserId, ct);
+                warnings.AddRange(applied.Warnings);
+                var extra = requested.Where(s => template.Legs.All(l => l.Leg.ServiceTypeId != s.ServiceTypeId)).ToList();
+                await CreateLegsAsync(versionId, optionId, extra, req.Direction, applied.LastSeqNo, applied.FreightLegId, user.UserId, ct);
+                // a template without terms of its own gets the usual ones
+                if (template.Terms.Count == 0) await AddDefaultTermsAsync(versionId, req.LegalEntityId, requested, user.UserId, ct);
+                if (applied.HasPrices)
+                {
+                    try { await RecalculateCoreAsync(versionId, user.UserId, ct); }
+                    catch (BusinessRuleException ex) { warnings.Add($"Totals are not calculated yet. {ex.Message}"); }
+                }
+            }
 
             await quotes.SetHeaderStatusAsync(header.QuoteHeaderId.Value, HeaderStatus.InPreparation, versionId, null,
-                null, null, null, null, "Quote created", user.UserId, ct);
+                null, null, null, null,
+                template is null ? "Quote created" : $"Quote created from template '{template.Template.TemplateName}'", user.UserId, ct);
             await events.PublishAsync(CrmEvents.QuoteCreated, Aggregate, header.QuoteHeaderId.Value,
-                new { header.QuoteHeaderId, header.QuoteNo, header.CustomerId, header.LegalEntityId, header.OpportunityId, versionId },
+                new { header.QuoteHeaderId, header.QuoteNo, header.CustomerId, header.LegalEntityId, header.OpportunityId, versionId, req.QuoteTemplateId },
                 user.UserId, ct);
             return header.QuoteHeaderId.Value;
         }, ct);
 
-        return await GetDetailAsync(headerId, ct);
+        var detail = await GetDetailAsync(headerId, ct);
+        detail.Warnings = warnings;
+        return detail;
+    }
+
+    /// <summary>The template's services that were kept, in template order, then the ones added on top.</summary>
+    private async Task<List<ServiceType>> MergeTemplateServicesAsync(TemplateBundle template, List<ServiceType> requested,
+        List<string> warnings, CancellationToken ct)
+    {
+        var types = await refData.ServiceTypesAsync(ct);
+        var fromTemplate = template.Legs.Select(l => types[l.Leg.ServiceTypeId]).DistinctBy(s => s.ServiceTypeId).ToList();
+        var retired = fromTemplate.Where(s => !s.IsActive).ToList();
+        warnings.AddRange(retired.Select(s => $"{s.ServiceName} was left out because the service is no longer in use."));
+        return fromTemplate.Except(retired)
+            .Where(s => requested.Count == 0 || requested.Any(r => r.ServiceTypeId == s.ServiceTypeId))
+            .Concat(requested.Where(r => fromTemplate.All(s => s.ServiceTypeId != r.ServiceTypeId)))
+            .ToList();
     }
 
     private async Task<HashSet<long>> AllowedCurrenciesAsync(long entityId, CancellationToken ct) =>
         (await refData.ChildrenAsync<EntityCurrency>(entityId, ct)).Select(e => e.CurrencyId).ToHashSet();
 
-    private async Task CreateLegsAsync(long versionId, long optionId, List<ServiceType> services, string direction, long userId, CancellationToken ct)
+    private async Task CreateLegsAsync(long versionId, long optionId, List<ServiceType> services, string direction,
+        int seq, long? freightLegId, long userId, CancellationToken ct)
     {
-        var seq = 0;
-        long? freightLegId = null;
+        var clearance = new List<QuoteLeg>();
         // clearance on an import follows the main freight leg; on an export it comes first
         var ordered = direction == "EXPORT"
             ? services.OrderBy(s => s.ModeGroup == "CUSTOMS" ? 0 : 1).ThenBy(s => s.SortNo).ToList()
@@ -171,6 +214,7 @@ public sealed class QuoteService(
             }, userId, ct);
             var legId = leg.QuoteLegId!.Value;
             if (st.ModeGroup is "AIR" or "OCEAN" or "RAIL") freightLegId ??= legId;
+            if (st.ModeGroup == "CUSTOMS") clearance.Add(leg);
 
             switch (LegDetails.For(st, legId, versionId, direction))
             {
@@ -186,10 +230,8 @@ public sealed class QuoteService(
         // attach clearance legs to the freight leg they serve
         if (freightLegId is not null)
         {
-            foreach (var leg in await legs.ListAsync(versionId, ct: ct))
+            foreach (var leg in clearance)
             {
-                var st = services.First(s => s.ServiceTypeId == leg.ServiceTypeId);
-                if (st.ModeGroup != "CUSTOMS" || leg.ParentLegId is not null) continue;
                 leg.ParentLegId = freightLegId;
                 await legs.SaveAsync(leg, userId, ct);
             }

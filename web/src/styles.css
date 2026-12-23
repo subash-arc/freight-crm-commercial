@@ -31,9 +31,8 @@ a:hover { text-decoration: underline; }
   background: var(--brand); color: var(--brand-ink);
 }
 .nav .brand { font-weight: 700; letter-spacing: .3px; }
-.nav .links { display: flex; gap: 4px; }
-.nav .links a { color: var(--brand-ink); padding: 6px 12px; border-radius: 6px; opacity: .85; }
-.nav .links a.active, .nav .links a:hover { background: rgba(255,255,255,.15); opacity: 1; text-decoration: none; }
+.nav > a { color: var(--brand-ink); padding: 6px 12px; border-radius: 6px; opacity: .85; }
+.nav > a.active, .nav > a:hover { background: rgba(255,255,255,.15); opacity: 1; text-decoration: none; }
 .nav .spacer { flex: 1; }
 .nav .dev-user select { margin-left: 6px; }
 .content { padding: 20px; max-width: 1400px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
@@ -133,4 +132,16 @@ textarea { min-height: 60px; resize: vertical; }
 .grid.edit td.col-chargeCodeId { min-width: 17rem; }
 .grid.edit td.col-chargeSide { min-width: 11rem; }
 .grid.edit td.col-basis { min-width: 8rem; }
+.grid.edit td.col-chargeStatus { min-width: 8rem; }
 .grid.edit td.col-description { min-width: 10rem; }
+
+/* templates */
+.notice { background: #fff4dd; color: #8a5a00; border: 1px solid #f0d9a8; border-radius: 6px; padding: 8px 12px; }
+.notice ul { margin: 4px 0 0; padding-left: 18px; }
+.form-grid + p, .form-grid + .row { margin: 10px 0 0; }
+.detail-form { margin: 10px 0; }
+.detail-form .btn { margin-top: 8px; }
+.leg h4 { margin: 10px 0 6px; }
+.leg details { margin-top: 10px; }
+.leg summary { cursor: pointer; color: var(--brand); }
+.leg details .form-grid { margin-top: 10px; }

@@ -15,6 +15,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();
         services.AddScoped<QuoteService>();
         services.AddScoped<QuoteEditService>();
+        services.AddScoped<QuoteTemplateService>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<EntityService>();
         services.AddScoped<RateService>();

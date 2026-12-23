@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { quotesApi, type CreateQuoteRequest } from '../api/endpoints'
-import type { ServiceType } from '../api/types'
+import { quotesApi, templatesApi, type CreateQuoteRequest } from '../api/endpoints'
+import type { QuoteTemplate, ServiceType } from '../api/types'
 import { RefSelect } from '../components/FieldInput'
 import { useLookup } from '../components/hooks'
 import { ErrorBox, Section } from '../components/ui'
+import { serviceNames, templatesFor } from '../meta/templates'
 
 /** Enquiry intake: who, which entity and currency, and which services to bundle (one leg is created per service). */
 export default function NewQuotePage() {
@@ -20,21 +21,74 @@ export default function NewQuotePage() {
   const allowedIds = new Set((allowed.data ?? []).map(a => a.currencyId))
   const create = useMutation({
     mutationFn: () => quotesApi.create({ ...req, legalEntityId: entityId }),
-    onSuccess: d => nav(`/quotes/${d.header.quoteHeaderId}`),
+    onSuccess: d => nav(`/quotes/${d.header.quoteHeaderId}`, { state: { warnings: d.warnings ?? [] } }),
   })
   const set = (patch: Partial<CreateQuoteRequest>) => setReq({ ...req, ...patch })
+
+  const [params] = useSearchParams()
+  const templates = useQuery({ queryKey: ['templates', false], queryFn: () => templatesApi.list() })
+  const offered = templatesFor(templates.data ?? [], entityId, req.customerId)
+  const chosen = templates.data?.find(t => t.quoteTemplateId === req.quoteTemplateId)
+  const content = useQuery({
+    queryKey: ['template', req.quoteTemplateId], queryFn: () => templatesApi.get(req.quoteTemplateId!), enabled: !!req.quoteTemplateId,
+  })
+  const charges = content.data?.legs.flatMap(l => l.charges) ?? []
+
+  /** Fills the form from the template; anything it leaves open keeps what the user already typed. */
+  const pick = (t?: QuoteTemplate) => {
+    if (!t) return set({ quoteTemplateId: null, services: [] })
+    set({
+      quoteTemplateId: t.quoteTemplateId, services: t.serviceScope?.split('+') ?? [],
+      legalEntityId: t.legalEntityId ?? req.legalEntityId, customerId: t.customerId ?? req.customerId,
+      quoteType: t.quoteType ?? req.quoteType, direction: t.direction ?? req.direction,
+      quoteCurrencyId: t.quoteCurrencyId ?? req.quoteCurrencyId,
+      incotermId: t.incotermId ?? req.incotermId, incotermPlace: t.incotermPlace ?? req.incotermPlace,
+    })
+  }
+  // opened with "Use" on the Templates screen
+  const wanted = Number(params.get('template'))
+  const loaded = templates.data
+  useEffect(() => {
+    const t = wanted ? loaded?.find(x => x.quoteTemplateId === wanted) : undefined
+    if (t) pick(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the link or the list changes
+  }, [wanted, loaded])
+
+  // a template for another entity or customer cannot stay selected
+  const change = (patch: Partial<CreateQuoteRequest>) => {
+    const next = { ...req, ...patch }
+    const fits = !chosen || templatesFor([chosen], next.legalEntityId || entityId, next.customerId).length > 0
+    setReq(fits ? next : { ...next, quoteTemplateId: null, services: [] })
+  }
   const toggle = (code: string) =>
     set({ services: req.services.includes(code) ? req.services.filter(s => s !== code) : [...req.services, code] })
 
   return (
     <>
       <div className="page-head"><h2>New quote</h2></div>
+      <Section title="Start from a template (optional)">
+        <div className="form-grid">
+          <label><span>Template</span>
+            <select value={req.quoteTemplateId ?? ''} onChange={e => pick(templates.data?.find(t => t.quoteTemplateId === Number(e.target.value)))}>
+              <option value="">Blank quote</option>
+              {[['STANDARD', 'Standard templates'], ['CUSTOM', 'Customized templates']].map(([scope, title]) => (
+                <optgroup key={scope} label={title}>
+                  {offered.filter(t => t.templateScope === scope).map(t => <option key={t.quoteTemplateId} value={t.quoteTemplateId!}>{t.templateName}</option>)}
+                </optgroup>
+              ))}
+            </select></label>
+        </div>
+        {chosen && <p className="muted">{chosen.description && <>{chosen.description} </>}
+          {content.data && <>Fills in {serviceNames(chosen.serviceScope, services.data)} with {charges.length} charge
+            {charges.length === 1 ? '' : 's'}, {charges.filter(c => c.sellRate != null).length} of them priced. You can change everything in the quote.</>}</p>}
+        <ErrorBox error={templates.error ?? content.error} />
+      </Section>
       <Section title="Enquiry">
         <div className="form-grid">
           <label><span>Legal entity *</span>
-            <RefSelect entity="legalEntity" value={entityId || null} required onChange={v => set({ legalEntityId: v ?? 0, quoteCurrencyId: 0 })} /></label>
+            <RefSelect entity="legalEntity" value={entityId || null} required onChange={v => change({ legalEntityId: v ?? 0, quoteCurrencyId: 0 })} /></label>
           <label><span>Customer *</span>
-            <RefSelect entity="party" value={req.customerId || null} required filter={r => !!r.isCustomer} onChange={v => set({ customerId: v ?? 0 })} /></label>
+            <RefSelect entity="party" value={req.customerId || null} required filter={r => !!r.isCustomer} onChange={v => change({ customerId: v ?? 0 })} /></label>
           <label><span>Quote type</span>
             <select value={req.quoteType} onChange={e => set({ quoteType: e.target.value })}>
               <option>SPOT</option><option>CONTRACT</option><option>TENDER</option></select></label>
