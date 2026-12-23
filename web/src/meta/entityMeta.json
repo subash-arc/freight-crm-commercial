@@ -5664,5 +5664,629 @@
         "maxLength": 2000
       }
     ]
+  },
+  "quoteTemplate": {
+    "table": "CRM_QUOTE_TEMPLATE",
+    "route": "quote-template",
+    "label": "Quote Template",
+    "key": "quoteTemplateId",
+    "area": "template",
+    "master": false,
+    "parent": null,
+    "display": "templateName",
+    "deletable": false,
+    "fields": [
+      {
+        "name": "templateName",
+        "label": "Template name",
+        "type": "string",
+        "maxLength": 150,
+        "required": true
+      },
+      {
+        "name": "description",
+        "label": "Description",
+        "type": "string",
+        "maxLength": 500
+      },
+      {
+        "name": "templateScope",
+        "label": "Kind",
+        "type": "string",
+        "maxLength": 20,
+        "required": true,
+        "options": [
+          "STANDARD",
+          "CUSTOM"
+        ]
+      },
+      {
+        "name": "ownerUserId",
+        "label": "Owner",
+        "type": "number",
+        "ref": {
+          "entity": "appUser",
+          "key": "appUserId",
+          "display": "fullName"
+        }
+      },
+      {
+        "name": "legalEntityId",
+        "label": "Legal entity",
+        "type": "number",
+        "ref": {
+          "entity": "legalEntity",
+          "key": "legalEntityId",
+          "display": "entityName"
+        }
+      },
+      {
+        "name": "customerId",
+        "label": "Customer",
+        "type": "number",
+        "ref": {
+          "entity": "party",
+          "key": "partyId",
+          "display": "partyName"
+        }
+      },
+      {
+        "name": "quoteType",
+        "label": "Quote type",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "SPOT",
+          "CONTRACT",
+          "TENDER"
+        ]
+      },
+      {
+        "name": "direction",
+        "label": "Direction",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "IMPORT",
+          "EXPORT",
+          "CROSS_TRADE",
+          "DOMESTIC"
+        ]
+      },
+      {
+        "name": "serviceScope",
+        "label": "Service scope",
+        "type": "string",
+        "maxLength": 200
+      },
+      {
+        "name": "quoteCurrencyId",
+        "label": "Quote currency",
+        "type": "number",
+        "ref": {
+          "entity": "currency",
+          "key": "currencyId",
+          "display": "currencyCode"
+        }
+      },
+      {
+        "name": "incotermId",
+        "label": "Incoterm",
+        "type": "number",
+        "ref": {
+          "entity": "incoterm",
+          "key": "incotermId",
+          "display": "incotermCode"
+        }
+      },
+      {
+        "name": "incotermPlace",
+        "label": "Named place",
+        "type": "string",
+        "maxLength": 200
+      },
+      {
+        "name": "validityDays",
+        "label": "Validity days",
+        "type": "int"
+      },
+      {
+        "name": "paymentTermsDays",
+        "label": "Payment terms days",
+        "type": "int"
+      },
+      {
+        "name": "remarks",
+        "label": "Remarks",
+        "type": "text",
+        "maxLength": 2000
+      },
+      {
+        "name": "isActive",
+        "label": "Is active",
+        "type": "bool",
+        "required": true
+      }
+    ]
+  },
+  "templateLeg": {
+    "table": "CRM_TEMPLATE_LEG",
+    "route": "template-leg",
+    "label": "Template Leg",
+    "key": "templateLegId",
+    "area": "template",
+    "master": false,
+    "parent": "quoteTemplateId",
+    "display": null,
+    "deletable": false,
+    "fields": [
+      {
+        "name": "quoteTemplateId",
+        "label": "Quote template",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quoteTemplate",
+          "key": "quoteTemplateId",
+          "display": "templateName"
+        }
+      },
+      {
+        "name": "seqNo",
+        "label": "Seq no",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "serviceTypeId",
+        "label": "Service",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "serviceType",
+          "key": "serviceTypeId",
+          "display": "serviceName"
+        }
+      },
+      {
+        "name": "servesSeqNo",
+        "label": "Serves leg no",
+        "type": "int"
+      },
+      {
+        "name": "originLocationId",
+        "label": "Origin",
+        "type": "number",
+        "ref": {
+          "entity": "location",
+          "key": "locationId",
+          "display": "locationName"
+        }
+      },
+      {
+        "name": "destinationLocationId",
+        "label": "Destination",
+        "type": "number",
+        "ref": {
+          "entity": "location",
+          "key": "locationId",
+          "display": "locationName"
+        }
+      },
+      {
+        "name": "pickupAddress",
+        "label": "Pickup address",
+        "type": "string",
+        "maxLength": 500
+      },
+      {
+        "name": "deliveryAddress",
+        "label": "Delivery address",
+        "type": "string",
+        "maxLength": 500
+      },
+      {
+        "name": "responsibilitySide",
+        "label": "Responsibility side",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "ORIGIN",
+          "MAIN",
+          "DESTINATION"
+        ]
+      },
+      {
+        "name": "estTransitDays",
+        "label": "Est transit days",
+        "type": "int"
+      },
+      {
+        "name": "preferredVendorId",
+        "label": "Preferred vendor",
+        "type": "number",
+        "ref": {
+          "entity": "party",
+          "key": "partyId",
+          "display": "partyName"
+        }
+      },
+      {
+        "name": "issueHouseDoc",
+        "label": "Issue house doc",
+        "type": "bool",
+        "required": true
+      },
+      {
+        "name": "houseDocType",
+        "label": "House doc type",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "HBL",
+          "HAWB",
+          "FCR",
+          "CMR",
+          "CIM",
+          "SMGS"
+        ]
+      },
+      {
+        "name": "masterDocType",
+        "label": "Master doc type",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "MBL",
+          "MAWB"
+        ]
+      },
+      {
+        "name": "consolidationType",
+        "label": "Consolidation type",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "DIRECT",
+          "CONSOL"
+        ]
+      },
+      {
+        "name": "detailJson",
+        "label": "Detail json",
+        "type": "text"
+      },
+      {
+        "name": "remarks",
+        "label": "Remarks",
+        "type": "text",
+        "maxLength": 1000
+      }
+    ]
+  },
+  "templateEquipment": {
+    "table": "CRM_TEMPLATE_EQUIPMENT",
+    "route": "template-equipment",
+    "label": "Template Equipment",
+    "key": "templateEquipmentId",
+    "area": "template",
+    "master": false,
+    "parent": "templateLegId",
+    "display": null,
+    "deletable": false,
+    "fields": [
+      {
+        "name": "templateLegId",
+        "label": "Template leg",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "templateLeg",
+          "key": "templateLegId",
+          "display": "templateLegId"
+        }
+      },
+      {
+        "name": "quoteTemplateId",
+        "label": "Quote template",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quoteTemplate",
+          "key": "quoteTemplateId",
+          "display": "templateName"
+        }
+      },
+      {
+        "name": "equipmentTypeId",
+        "label": "Equipment type",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "equipmentType",
+          "key": "equipmentTypeId",
+          "display": "equipmentName"
+        }
+      },
+      {
+        "name": "quantity",
+        "label": "Quantity",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "ownership",
+        "label": "Ownership",
+        "type": "string",
+        "maxLength": 10,
+        "required": true,
+        "options": [
+          "COC",
+          "SOC"
+        ]
+      }
+    ]
+  },
+  "templateCharge": {
+    "table": "CRM_TEMPLATE_CHARGE",
+    "route": "template-charge",
+    "label": "Template Charge",
+    "key": "templateChargeId",
+    "area": "template",
+    "master": false,
+    "parent": "templateLegId",
+    "display": null,
+    "deletable": false,
+    "fields": [
+      {
+        "name": "templateLegId",
+        "label": "Template leg",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "templateLeg",
+          "key": "templateLegId",
+          "display": "templateLegId"
+        }
+      },
+      {
+        "name": "quoteTemplateId",
+        "label": "Quote template",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quoteTemplate",
+          "key": "quoteTemplateId",
+          "display": "templateName"
+        }
+      },
+      {
+        "name": "seqNo",
+        "label": "Seq no",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "chargeCodeId",
+        "label": "Charge code",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "chargeCode",
+          "key": "chargeCodeId",
+          "display": "chargeName"
+        }
+      },
+      {
+        "name": "chargeSide",
+        "label": "Origin / destination",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "ORIGIN",
+          "DESTINATION"
+        ]
+      },
+      {
+        "name": "description",
+        "label": "Description",
+        "type": "string",
+        "maxLength": 300
+      },
+      {
+        "name": "basis",
+        "label": "UOM",
+        "type": "string",
+        "maxLength": 30,
+        "options": [
+          "PER_SHIPMENT",
+          "PER_CONTAINER",
+          "PER_KG",
+          "PER_CHARGEABLE_KG",
+          "PER_CBM",
+          "PER_WM",
+          "PER_BL",
+          "PER_AWB",
+          "PER_TRUCK",
+          "PER_HS_LINE",
+          "PER_BOE",
+          "PER_PALLET",
+          "PER_DAY",
+          "PCT_OF_VALUE",
+          "PCT_OF_FREIGHT",
+          "LUMPSUM"
+        ]
+      },
+      {
+        "name": "equipmentTypeId",
+        "label": "Container / truck size",
+        "type": "number",
+        "ref": {
+          "entity": "equipmentType",
+          "key": "equipmentTypeId",
+          "display": "equipmentName"
+        }
+      },
+      {
+        "name": "quantity",
+        "label": "Quantity",
+        "type": "decimal",
+        "required": true
+      },
+      {
+        "name": "buyRate",
+        "label": "Buy rate",
+        "type": "decimal"
+      },
+      {
+        "name": "buyCurrencyId",
+        "label": "Buy currency",
+        "type": "number",
+        "ref": {
+          "entity": "currency",
+          "key": "currencyId",
+          "display": "currencyCode"
+        }
+      },
+      {
+        "name": "buyMinAmount",
+        "label": "Buy min amount",
+        "type": "decimal"
+      },
+      {
+        "name": "vendorId",
+        "label": "Vendor",
+        "type": "number",
+        "ref": {
+          "entity": "party",
+          "key": "partyId",
+          "display": "partyName"
+        }
+      },
+      {
+        "name": "sellRate",
+        "label": "Sell rate",
+        "type": "decimal"
+      },
+      {
+        "name": "sellCurrencyId",
+        "label": "Sell currency",
+        "type": "number",
+        "ref": {
+          "entity": "currency",
+          "key": "currencyId",
+          "display": "currencyCode"
+        }
+      },
+      {
+        "name": "sellMinAmount",
+        "label": "Sell min amount",
+        "type": "decimal"
+      },
+      {
+        "name": "billingBehaviour",
+        "label": "Billing behaviour",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "MARGIN",
+          "AT_COST",
+          "DISBURSEMENT"
+        ]
+      },
+      {
+        "name": "priceDisplay",
+        "label": "Price display",
+        "type": "string",
+        "maxLength": 20,
+        "required": true,
+        "options": [
+          "ITEMISED",
+          "BUNDLED",
+          "HIDDEN"
+        ]
+      },
+      {
+        "name": "bundleGroup",
+        "label": "Bundle group",
+        "type": "string",
+        "maxLength": 50
+      },
+      {
+        "name": "chargeStatus",
+        "label": "Charge status",
+        "type": "string",
+        "maxLength": 20,
+        "required": true,
+        "options": [
+          "INCLUDED",
+          "OPTIONAL",
+          "SUBJECT_TO",
+          "AT_ACTUALS"
+        ]
+      },
+      {
+        "name": "freightTerms",
+        "label": "Freight terms",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "PREPAID",
+          "COLLECT"
+        ]
+      }
+    ]
+  },
+  "templateTerm": {
+    "table": "CRM_TEMPLATE_TERM",
+    "route": "template-term",
+    "label": "Template Term",
+    "key": "templateTermId",
+    "area": "template",
+    "master": false,
+    "parent": "quoteTemplateId",
+    "display": null,
+    "deletable": false,
+    "fields": [
+      {
+        "name": "quoteTemplateId",
+        "label": "Quote template",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quoteTemplate",
+          "key": "quoteTemplateId",
+          "display": "templateName"
+        }
+      },
+      {
+        "name": "termTemplateId",
+        "label": "Library term",
+        "type": "number",
+        "ref": {
+          "entity": "termTemplate",
+          "key": "termTemplateId",
+          "display": "termCode"
+        }
+      },
+      {
+        "name": "termCategory",
+        "label": "Term category",
+        "type": "string",
+        "maxLength": 20
+      },
+      {
+        "name": "termText",
+        "label": "Own wording",
+        "type": "text",
+        "maxLength": 4000
+      },
+      {
+        "name": "sortNo",
+        "label": "Sort no",
+        "type": "int",
+        "required": true
+      }
+    ]
   }
 }

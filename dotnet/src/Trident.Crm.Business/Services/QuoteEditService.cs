@@ -79,7 +79,12 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
             var header = version is null ? null : await sp.GetRequiredService<ICrudRepository<QuoteHeader>>().GetAsync(version.QuoteHeaderId, ct);
             direction = header?.Direction;
         }
-        var detail = LegDetails.For(st, leg.QuoteLegId!.Value, leg.QuoteVersionId, direction);
+        if (LegDetails.For(st, leg.QuoteLegId!.Value, leg.QuoteVersionId, direction) is { } detail)
+            await SaveLegDetailAsync(detail, userId, ct);
+    }
+
+    internal async Task SaveLegDetailAsync(object detail, long userId, CancellationToken ct)
+    {
         switch (detail)
         {
             case LegAir d: await sp.GetRequiredService<ICrudRepository<LegAir>>().SaveAsync(d, userId, ct); break;
@@ -101,31 +106,51 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         await repo.DeleteAsync(id, rowVersion, user.UserId, ct);
     }
 
-    private async Task ApplyChargeDefaultsAsync(QuoteCharge c, CancellationToken ct)
+    /// <summary>
+    /// Adds a prepared line (from a template) with the same checks and defaults as a typed one, but keeps the billing
+    /// behaviour it carries even where the charge code has another default.
+    /// </summary>
+    internal async Task<QuoteCharge> AddChargeAsync(QuoteCharge c, long userId, CancellationToken ct)
+    {
+        await ApplyChargeDefaultsAsync(c, ct, keepBilling: true);
+        return await sp.GetRequiredService<ICrudRepository<QuoteCharge>>().SaveAsync(c, userId, ct);
+    }
+
+    /// <summary>
+    /// The rules every charge line follows, on a quote or a template: the side is given when the code needs one, and a size
+    /// goes with its own unit. Returns the unit, filled in from the size when it was left empty.
+    /// </summary>
+    internal async Task<string?> CheckChargeLineAsync(long chargeCodeId, string? side, long? equipmentTypeId, string? basis, CancellationToken ct)
+    {
+        var code = (await refData.AllAsync<ChargeCode>(ct)).FirstOrDefault(x => x.ChargeCodeId == chargeCodeId)
+                   ?? throw new BusinessRuleException("Unknown charge code.");
+        if (code.IsSideRequired && string.IsNullOrEmpty(side))
+            throw new BusinessRuleException($"{code.ChargeName}: choose origin or destination.");
+        if (equipmentTypeId is not { } sizeId) return basis;
+
+        var size = (await refData.AllAsync<EquipmentType>(ct)).FirstOrDefault(e => e.EquipmentTypeId == sizeId)
+                   ?? throw new BusinessRuleException("Unknown container or truck size.");
+        var sizeBasis = ChargeUnits.BasisFor(size)
+                        ?? throw new BusinessRuleException($"{size.EquipmentCode} cannot be used as a charge unit.");
+        if (!string.IsNullOrEmpty(basis) && basis != sizeBasis)
+            throw new BusinessRuleException($"A size ({size.EquipmentCode}) goes with the unit {sizeBasis}, not {basis}.");
+        return sizeBasis;
+    }
+
+    private async Task ApplyChargeDefaultsAsync(QuoteCharge c, CancellationToken ct, bool keepBilling = false)
     {
         var code = (await refData.AllAsync<ChargeCode>(ct)).FirstOrDefault(x => x.ChargeCodeId == c.ChargeCodeId)
                    ?? throw new BusinessRuleException("Unknown charge code.");
         if (c.QuoteChargeId is null && !code.IsActive)
             throw new BusinessRuleException($"Charge code {code.Code} is no longer in use.");
-        if (code.IsSideRequired && string.IsNullOrEmpty(c.ChargeSide))
-            throw new BusinessRuleException($"{code.ChargeName}: choose origin or destination.");
-
-        if (c.EquipmentTypeId is { } sizeId)
-        {
-            var size = (await refData.AllAsync<EquipmentType>(ct)).FirstOrDefault(e => e.EquipmentTypeId == sizeId)
-                       ?? throw new BusinessRuleException("Unknown container or truck size.");
-            var sizeBasis = ChargeUnits.BasisFor(size)
-                            ?? throw new BusinessRuleException($"{size.EquipmentCode} cannot be used as a charge unit.");
-            if (string.IsNullOrEmpty(c.Basis)) c.Basis = sizeBasis;
-            if (c.Basis != sizeBasis) throw new BusinessRuleException($"A size ({size.EquipmentCode}) goes with the unit {sizeBasis}, not {c.Basis}.");
-        }
+        c.Basis = await CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct) ?? "";
         if (string.IsNullOrEmpty(c.Basis)) c.Basis = code.DefaultBasis ?? await ServiceBasisAsync(c.QuoteLegId, ct);
 
         // origin and destination charges follow the side chosen on the line; the rest take the code's category
         if (!string.IsNullOrEmpty(c.ChargeSide) && code.ChargeCategory is "ORIGIN" or "DESTINATION") c.ChargeCategory = c.ChargeSide;
         else if (string.IsNullOrEmpty(c.ChargeCategory)) c.ChargeCategory = code.ChargeCategory;
         // a new line takes the charge code's billing behaviour unless the user picked a non-default one
-        if (string.IsNullOrEmpty(c.BillingBehaviour) || (c.QuoteChargeId is null && c.BillingBehaviour == BillingBehaviour.Margin))
+        if (string.IsNullOrEmpty(c.BillingBehaviour) || (!keepBilling && c.QuoteChargeId is null && c.BillingBehaviour == BillingBehaviour.Margin))
             c.BillingBehaviour = code.DefaultBilling;
         c.IsPassThrough = c.IsPassThrough || code.IsPassThrough;
         c.TaxCodeId ??= code.DefaultTaxCodeId;

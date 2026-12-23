@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDbSession, OracleDbSession>();
         services.AddScoped(typeof(ICrudRepository<>), typeof(CrudRepository<>));
         services.AddScoped<IQuoteRepository, QuoteRepository>();
+        services.AddScoped<ITemplateRepository, TemplateRepository>();
         services.AddScoped<IMasterRepository, MasterRepository>();
         services.AddScoped<IRateRepository, RateRepository>();
         services.AddScoped<IIntegrationRepository, IntegrationRepository>();

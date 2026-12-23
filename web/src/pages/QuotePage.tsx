@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi } from '../api/endpoints'
 import { useLookupMap } from '../components/hooks'
@@ -9,6 +9,7 @@ import VersionEditor from './VersionEditor'
 export default function QuotePage() {
   const id = Number(useParams().id)
   const qc = useQueryClient()
+  const warnings = (useLocation().state as { warnings?: string[] } | null)?.warnings ?? []
   const q = useQuery({ queryKey: ['quote', id], queryFn: () => quotesApi.detail(id) })
   const parties = useLookupMap('party')
   const [versionId, setVersionId] = useState<number | null>(null)
@@ -35,6 +36,7 @@ export default function QuotePage() {
         </div>
       </div>
       <ErrorBox error={handover.error} />
+      {warnings.length > 0 && <div className="notice"><b>Check these lines from the template.</b><ul>{warnings.map(w => <li key={w}>{w}</li>)}</ul></div>}
       <div className="tabs">
         {q.data.versions.map(v => (
           <button key={v.quoteVersionId} className={`tab ${v.quoteVersionId === shown ? 'on' : ''}`} onClick={() => setVersionId(v.quoteVersionId!)}>

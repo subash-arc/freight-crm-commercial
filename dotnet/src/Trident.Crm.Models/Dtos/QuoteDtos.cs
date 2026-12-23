@@ -65,6 +65,8 @@ public sealed class QuoteDetail
     public QuoteHeader Header { get; set; } = new();
     public List<QuoteVersion> Versions { get; set; } = [];
     public List<QuoteStatusHistory> History { get; set; } = [];
+    /// <summary>Set when a quote is created: template lines that could not be copied, and why.</summary>
+    public List<string> Warnings { get; set; } = [];
 }
 
 public sealed class PendingApprovalRow
@@ -116,7 +118,12 @@ public sealed class CreateQuoteRequest
     public long? IncotermId { get; set; }
     public string? IncotermPlace { get; set; }
     public DateTime? CargoReadyDate { get; set; }
-    /// <summary>Service codes to pre-create as legs on option A, e.g. ["OCEAN_FCL","CUSTOMS","ROAD_FTL"].</summary>
+    /// <summary>Start from this template: its services, containers, charges, prices and terms are copied.</summary>
+    public long? QuoteTemplateId { get; set; }
+    /// <summary>
+    /// Service codes to pre-create as legs on option A, e.g. ["OCEAN_FCL","CUSTOMS","ROAD_FTL"]. With a template: the
+    /// template's services to keep plus any extra ones; empty keeps them all.
+    /// </summary>
     public List<string> Services { get; set; } = [];
 }
 

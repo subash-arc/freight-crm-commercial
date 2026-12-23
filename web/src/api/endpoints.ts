@@ -1,7 +1,7 @@
 import { api } from './client'
 import type { QuoteHeader, QuoteVersion, QuoteStatusHistory, QuoteOption, QuoteCargoLine, QuoteLeg, LegAir, LegOcean,
   LegRoad, LegRail, LegCustoms, LegCustomsLine, LegCourier, LegEquipment, QuoteCharge, QuoteTerm, QuoteApproval,
-  RateImportBatch } from './types'
+  RateImportBatch, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
 
 export interface CurrentUser {
   userId: number; loginName: string; fullName: string; legalEntityId: number; lineManagerId?: number
@@ -16,7 +16,7 @@ export interface QuoteSearchRow {
   quoteCurrencyCode?: string; totalSellQuoteCcy?: number; marginPct?: number
 }
 
-export interface QuoteDetail { header: QuoteHeader; versions: QuoteVersion[]; history: QuoteStatusHistory[] }
+export interface QuoteDetail { header: QuoteHeader; versions: QuoteVersion[]; history: QuoteStatusHistory[]; warnings?: string[] }
 
 export interface VersionBundle {
   version: QuoteVersion; options: QuoteOption[]; cargo: QuoteCargoLine[]; legs: QuoteLeg[]
@@ -35,6 +35,7 @@ export interface CreateQuoteRequest {
   legalEntityId: number; customerId: number; contactId?: number | null; quoteType: string; direction: string
   customerRef?: string; enquiryChannel?: string; quoteCurrencyId: number; incotermId?: number | null
   incotermPlace?: string; cargoReadyDate?: string | null; services: string[]
+  quoteTemplateId?: number | null
 }
 
 export type VersionPart = 'options' | 'cargo' | 'legs' | 'air' | 'ocean' | 'road' | 'rail' | 'customs'
@@ -66,6 +67,25 @@ export const quotesApi = {
   uploadRates: (form: FormData) => api.upload<RateImportBatch>('/rates/batches/upload', form),
   publishBatch: (batchId: number, contractId: number) =>
     api.post<{ published: number; errors: number }>(`/rates/batches/${batchId}/publish`, { contractId }),
+}
+
+export interface TemplateLegBundle { leg: TemplateLeg; equipment: TemplateEquipment[]; charges: TemplateCharge[] }
+export interface TemplateBundle { template: QuoteTemplate; legs: TemplateLegBundle[]; terms: TemplateTerm[] }
+export type TemplatePrices = 'ALL' | 'EXCEPT_FREIGHT' | 'NONE'
+export interface TemplateFromVersion {
+  templateName: string; description?: string; templateScope: 'STANDARD' | 'CUSTOM'; forThisCustomer: boolean; prices: TemplatePrices
+}
+
+export const templatesApi = {
+  list: (includeInactive = false) => api.get<QuoteTemplate[]>(`/quote-templates${includeInactive ? '?includeInactive=true' : ''}`),
+  get: (id: number) => api.get<TemplateBundle>(`/quote-templates/${id}`),
+  save: (b: TemplateBundle) => b.template.quoteTemplateId
+    ? api.put<TemplateBundle>(`/quote-templates/${b.template.quoteTemplateId}`, b)
+    : api.post<TemplateBundle>('/quote-templates', b),
+  fromVersion: (vid: number, req: TemplateFromVersion) => api.post<TemplateBundle>(`/quote-templates/from-version/${vid}`, req),
+  copy: (id: number, templateName: string) => api.post<TemplateBundle>(`/quote-templates/${id}/copy`, { templateName }),
+  setActive: (t: QuoteTemplate, isActive: boolean) =>
+    api.post<void>(`/quote-templates/${t.quoteTemplateId}/active`, { isActive, rowVersion: t.rowVersion }),
 }
 
 export const entitiesApi = {
