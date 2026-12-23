@@ -1,3 +1,4 @@
+using Trident.Crm.Business.Common;
 using Trident.Crm.Business.Pricing;
 using Trident.Crm.Models.Dtos;
 using Trident.Crm.Models.MasterData;
@@ -120,6 +121,26 @@ public class QuoteCalculatorTests
         QuoteLegId = leg, Basis = basis, Quantity = qty, BuyRate = buy, BuyCurrencyId = buyCcy, SellRate = sell,
         SellCurrencyId = sellCcy, ChargeCategory = category, ChargeStatus = status, IsPassThrough = passThrough, TaxCodeId = tax
     };
+
+    [Fact]
+    public void A_buy_rate_without_currency_is_refused_not_counted_as_free()
+    {
+        var line = Line(100, "PER_TRUCK", 3, 400, Aed, 500, Aed);
+        line.Description = "Transport";
+        line.BuyCurrencyId = null;
+        var ex = Assert.Throws<BusinessRuleException>(() => QuoteCalculator.Calculate(Bundle(line), Fx(), new Dictionary<long, decimal>()));
+        Assert.Equal("Transport: choose the buy currency for the buy rate.", ex.Message);
+    }
+
+    [Fact]
+    public void A_line_without_buy_rate_needs_no_buy_currency()
+    {
+        var line = Line(100, "PER_TRUCK", 1, null, Aed, 500, Aed);
+        line.BuyCurrencyId = null;
+        QuoteCalculator.Calculate(Bundle(line), Fx(), new Dictionary<long, decimal>());
+        Assert.Equal(0m, line.BuyAmountBase);
+        Assert.Equal(500m, line.MarginBase);
+    }
 
     [Fact]
     public void Prices_lines_converts_to_base_and_rolls_up()
