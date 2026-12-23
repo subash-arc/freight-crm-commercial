@@ -850,3 +850,87 @@ export interface InboundMessage extends Audited {
   processStatus?: 'RECEIVED' | 'PROCESSED' | 'FAILED' | 'IGNORED';
   errorText?: string | null;
 }
+
+export interface QuoteTemplate extends Audited {
+  quoteTemplateId?: number | null;
+  templateName: string;
+  description?: string | null;
+  templateScope?: 'STANDARD' | 'CUSTOM';
+  ownerUserId?: number | null;
+  legalEntityId?: number | null;
+  customerId?: number | null;
+  quoteType?: 'SPOT' | 'CONTRACT' | 'TENDER' | null;
+  direction?: 'IMPORT' | 'EXPORT' | 'CROSS_TRADE' | 'DOMESTIC' | null;
+  serviceScope?: string | null;
+  quoteCurrencyId?: number | null;
+  incotermId?: number | null;
+  incotermPlace?: string | null;
+  validityDays?: number | null;
+  paymentTermsDays?: number | null;
+  remarks?: string | null;
+  isActive?: boolean;
+}
+
+export interface TemplateLeg extends Audited {
+  templateLegId?: number | null;
+  quoteTemplateId: number;
+  seqNo: number;
+  serviceTypeId: number;
+  servesSeqNo?: number | null;
+  originLocationId?: number | null;
+  destinationLocationId?: number | null;
+  pickupAddress?: string | null;
+  deliveryAddress?: string | null;
+  responsibilitySide?: 'ORIGIN' | 'MAIN' | 'DESTINATION' | null;
+  estTransitDays?: number | null;
+  preferredVendorId?: number | null;
+  issueHouseDoc?: boolean;
+  houseDocType?: 'HBL' | 'HAWB' | 'FCR' | 'CMR' | 'CIM' | 'SMGS' | null;
+  masterDocType?: 'MBL' | 'MAWB' | null;
+  consolidationType?: 'DIRECT' | 'CONSOL' | null;
+  detailJson?: string | null;
+  remarks?: string | null;
+}
+
+export interface TemplateEquipment extends Audited {
+  templateEquipmentId?: number | null;
+  templateLegId: number;
+  quoteTemplateId: number;
+  equipmentTypeId: number;
+  quantity?: number;
+  ownership?: 'COC' | 'SOC';
+}
+
+export interface TemplateCharge extends Audited {
+  templateChargeId?: number | null;
+  templateLegId: number;
+  quoteTemplateId: number;
+  seqNo?: number;
+  chargeCodeId: number;
+  chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
+  description?: string | null;
+  basis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  equipmentTypeId?: number | null;
+  quantity?: number;
+  buyRate?: number | null;
+  buyCurrencyId?: number | null;
+  buyMinAmount?: number | null;
+  vendorId?: number | null;
+  sellRate?: number | null;
+  sellCurrencyId?: number | null;
+  sellMinAmount?: number | null;
+  billingBehaviour?: 'MARGIN' | 'AT_COST' | 'DISBURSEMENT' | null;
+  priceDisplay?: 'ITEMISED' | 'BUNDLED' | 'HIDDEN';
+  bundleGroup?: string | null;
+  chargeStatus?: 'INCLUDED' | 'OPTIONAL' | 'SUBJECT_TO' | 'AT_ACTUALS';
+  freightTerms?: 'PREPAID' | 'COLLECT' | null;
+}
+
+export interface TemplateTerm extends Audited {
+  templateTermId?: number | null;
+  quoteTemplateId: number;
+  termTemplateId?: number | null;
+  termCategory?: string | null;
+  termText?: string | null;
+  sortNo?: number;
+}

@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi, type VersionBundle, type VersionPart } from '../api/endpoints'
 import type { QuoteLeg, ServiceType } from '../api/types'
 import { metaOf } from '../meta/meta'
+import { DETAIL, LEG_FIELDS, hasEquipment } from '../meta/legFields'
+import SaveAsTemplate from './SaveAsTemplate'
 import { RecordForm } from '../components/RecordForm'
 import { EditableTable } from '../components/EditableTable'
 import { UomSelect } from '../components/UomSelect'
@@ -13,18 +15,8 @@ type Row = Record<string, unknown>
 
 const VERSION_FIELDS = ['quoteCurrencyId', 'incotermId', 'incotermPlace', 'validFrom', 'validTo', 'validityBasis',
   'cargoReadyDate', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'remarks']
-const LEG_FIELDS = ['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays',
-  'preferredVendorId', 'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'remarks']
 const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
-const DETAIL: Record<string, { part: VersionPart; entity: string; fields: string[] }> = {
-  AIR: { part: 'air', entity: 'legAir', fields: ['airlineId', 'routing', 'serviceLevel', 'volumetricDivisor', 'actualWeightKg', 'volumeWeightKg', 'chargeableWeightKg', 'weightBreak'] },
-  OCEAN: { part: 'ocean', entity: 'legOcean', fields: ['carrierId', 'polId', 'podId', 'finalDeliveryId', 'transhipmentPortId', 'serviceContractNo', 'freeDaysDetention', 'freeDaysDemurrage', 'sailingFrequency'] },
-  ROAD: { part: 'road', entity: 'legRoad', fields: ['truckTypeId', 'borderCrossings', 'transitPermitRequired', 'distanceKm', 'dropCount', 'isGroupage'] },
-  RAIL: { part: 'rail', entity: 'legRail', fields: ['railOperatorId', 'originTerminalId', 'destTerminalId', 'wagonType'] },
-  CUSTOMS: { part: 'customs', entity: 'legCustoms', fields: ['declarationType', 'customsAuthority', 'customsLocationId', 'clearingMode', 'hsLineCount', 'inspectionExpected', 'bondRequired', 'importerOfRecord', 'customerImporterCode', 'brokerAuthRef', 'dutyPayer', 'dutyPaymentMethod', 'customsValueBasis', 'permitsRequired'] },
-  COURIER: { part: 'courier', entity: 'legCourier', fields: ['productType', 'courierId', 'zoneCode', 'volumetricDivisor', 'chargeableWeightKg', 'deliveryTerms', 'dutyRiskBufferPct'] },
-}
 
 export default function VersionEditor({ versionId, onChanged }: { versionId: number; onChanged: () => void }) {
   const qc = useQueryClient()
@@ -33,6 +25,7 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
   const services = useLookup<ServiceType>('serviceType')
   const currencies = useLookupMap('currency')
   const [error, setError] = useState<unknown>(null)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   const refresh = (b?: VersionBundle) => { if (b) qc.setQueryData(key, b); else qc.invalidateQueries({ queryKey: key }); onChanged() }
 
   const act = useMutation({
@@ -60,7 +53,8 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
       <div className="actions-bar">
         <div className="row gap"><b>v{v.versionNo}</b><Badge value={v.versionStatus} /><Badge value={v.approvalStatus} />
           {v.revisionReason && <span className="muted">· {v.revisionReason}</span>}</div>
-        <div className="row gap">
+        <div className="row gap wrap">
+          {b.legs.length > 0 && !savingTemplate && <button className="btn" onClick={() => setSavingTemplate(true)}>Save as template</button>}
           {editable && <>
             <button className="btn" onClick={() => act.mutate(() => quotesApi.recalculate(versionId))}>Recalculate</button>
             <button className="btn" onClick={() => act.mutate(() => quotesApi.refreshFx(versionId))}>Refresh FX</button>
@@ -83,6 +77,7 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
         </div>
       </div>
       <ErrorBox error={error} />
+      {savingTemplate && <SaveAsTemplate versionId={versionId} onClose={() => setSavingTemplate(false)} />}
 
       <div className="totals">
         <div><span>Sell</span><b>{fmt.money(v.totalSellQuoteCcy, ccy)}</b></div>
@@ -168,7 +163,7 @@ function LegCard({ leg, bundle, service, editable, savePart, delPart }: {
       </div>
       <RecordForm meta={metaOf('quoteLeg')} value={draft} onChange={setDraft} only={LEG_FIELDS} disabled={!editable} />
       {detail && detailRow && <DetailForm entity={detail.entity} fields={detail.fields} row={detailRow} editable={editable} onSave={savePart(detail.part)} />}
-      {(mode === 'OCEAN' || mode === 'ROAD' || mode === 'RAIL') && (
+      {hasEquipment(mode) && (
         <>
           <h4>Equipment</h4>
           <EditableTable meta={metaOf('legEquipment')} rows={bundle.equipment.filter(e => e.quoteLegId === leg.quoteLegId) as unknown as Row[]}
@@ -201,7 +196,7 @@ function DetailForm({ entity, fields, row, editable, onSave }: { entity: string;
   const [draft, setDraft] = useState<Row>(row)
   useEffect(() => setDraft(row), [row])
   return (
-    <div className="detail">
+    <div className="detail-form">
       <RecordForm meta={metaOf(entity)} value={draft} onChange={setDraft} only={fields} disabled={!editable} />
       {editable && <button className="btn small" onClick={() => onSave(draft)}>Save details</button>}
     </div>

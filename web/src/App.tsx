@@ -5,6 +5,8 @@ import { quotesApi } from './api/endpoints'
 import QuotesPage from './pages/QuotesPage'
 import NewQuotePage from './pages/NewQuotePage'
 import QuotePage from './pages/QuotePage'
+import TemplatesPage from './pages/TemplatesPage'
+import TemplatePage from './pages/TemplatePage'
 import ApprovalsPage from './pages/ApprovalsPage'
 import RatesPage from './pages/RatesPage'
 import MasterDataPage from './pages/MasterDataPage'
@@ -22,6 +24,7 @@ export default function App() {
       <aside className="nav">
         <div className="brand">Freight CRM<small>Commercial</small></div>
         <NavLink to="/quotes">Quotes</NavLink>
+        <NavLink to="/templates">Templates</NavLink>
         <NavLink to="/approvals">Approvals {inbox.data?.length ? <span className="count">{inbox.data.length}</span> : null}</NavLink>
         <NavLink to="/rates">Buy rates</NavLink>
         <NavLink to="/data">Master data</NavLink>
@@ -43,6 +46,8 @@ export default function App() {
           <Route path="/quotes" element={<QuotesPage />} />
           <Route path="/quotes/new" element={<NewQuotePage />} />
           <Route path="/quotes/:id" element={<QuotePage />} />
+          <Route path="/templates" element={<TemplatesPage />} />
+          <Route path="/templates/:id" element={<TemplatePage />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/rates" element={<RatesPage />} />
           <Route path="/data" element={<MasterDataPage />} />
