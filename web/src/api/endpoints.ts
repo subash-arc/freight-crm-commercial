@@ -11,6 +11,7 @@ export interface CurrentUser {
 
 export interface QuoteSearchRow {
   quoteHeaderId: number; quoteNo: string; customerName: string; quoteType: string; direction: string
+  quotationTypeId: number; quotationTypeName: string
   serviceScope?: string; customerRef?: string; headerStatus: string; ownerName?: string; createdAt: string
   currentVersionId?: number; versionNo?: number; versionStatus?: string; approvalStatus?: string; validTo?: string
   quoteCurrencyCode?: string; totalSellQuoteCcy?: number; marginPct?: number
@@ -32,7 +33,7 @@ export interface PendingApproval {
 }
 
 export interface CreateQuoteRequest {
-  legalEntityId: number; customerId: number; contactId?: number | null; quoteType: string; direction: string
+  legalEntityId: number; customerId: number; contactId?: number | null; quotationTypeId?: number | null; quoteType: string; direction: string
   customerRef?: string; enquiryChannel?: string; quoteCurrencyId: number; incotermId?: number | null
   incotermPlace?: string; cargoReadyDate?: string | null; services: string[]
   quoteTemplateId?: number | null

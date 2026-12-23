@@ -11,6 +11,8 @@ public sealed class QuoteSearchRow
     public long CustomerId { get; set; }
     public string CustomerName { get; set; } = "";
     public string QuoteType { get; set; } = "";
+    public long QuotationTypeId { get; set; }
+    public string QuotationTypeName { get; set; } = "";
     public string Direction { get; set; } = "";
     public string? ServiceScope { get; set; }
     public string? CustomerRef { get; set; }
@@ -38,6 +40,7 @@ public sealed class QuoteSearchFilter
     public string? Text { get; set; }
     public DateTime? FromDate { get; set; }
     public DateTime? ToDate { get; set; }
+    public long? QuotationTypeId { get; set; }
 }
 
 /// <summary>A whole quote version with every child collection (CRM_QUOTE_PKG.GET_VERSION_BUNDLE).</summary>
@@ -109,6 +112,8 @@ public sealed class CreateQuoteRequest
     public long CustomerId { get; set; }
     public long? ContactId { get; set; }
     public long? SalespersonId { get; set; }
+    /// <summary>What kind of work is quoted (Freight and customs, Local transport...); empty = the template's type, else freight.</summary>
+    public long? QuotationTypeId { get; set; }
     public string QuoteType { get; set; } = "SPOT";
     public string Direction { get; set; } = "IMPORT";
     public string? CustomerRef { get; set; }

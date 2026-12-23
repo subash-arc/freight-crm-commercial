@@ -32,20 +32,26 @@ export function FieldInput({ field, value, onChange, disabled }: {
   }
 }
 
-export function RefSelect({ entity, value, onChange, disabled, required, filter }: {
+export function RefSelect({ entity, value, onChange, disabled, required, filter, names }: {
   entity: string; value?: number | null; onChange: (v: number | null) => void; disabled?: boolean; required?: boolean
   filter?: (row: Record<string, unknown>) => boolean
+  /** Offers only these ids, in this order and under these names. */
+  names?: Map<number, string>
 }) {
   const meta = metaOf(entity)
   const { data } = useLookup<Record<string, unknown>>(entity)
   if (!meta) return <input value={value ?? ''} disabled />
-  const rows = (data ?? []).filter(r => Number(r[meta.key]) === value || (r.isActive !== false && (!filter || filter(r))))
+  const idOf = (r: Record<string, unknown>) => Number(r[meta.key])
+  const rows = (data ?? []).filter(r => idOf(r) === value || (r.isActive !== false && (!filter || filter(r)) && (!names || names.has(idOf(r)))))
+  if (names) { const order = [...names.keys()]; rows.sort((a, b) => order.indexOf(idOf(a)) - order.indexOf(idOf(b))) }
   const codeField = meta.fields.find(f => f.name.endsWith('Code') && f.name !== meta.display)?.name
   return (
     <select value={value ?? ''} disabled={disabled} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}>
       {!required || value == null ? <option value="">—</option> : null}
       {rows.map(r => {
-        const id = Number(r[meta.key])
+        const id = idOf(r)
+        const named = names?.get(id)
+        if (named) return <option key={id} value={id}>{named}</option>
         const text = String(r[meta.display ?? meta.key] ?? id)
         const code = codeField && r[codeField] && r[codeField] !== text ? `${r[codeField]} · ` : ''
         return <option key={id} value={id}>{code}{text}</option>

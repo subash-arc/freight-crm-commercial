@@ -9,6 +9,8 @@ public sealed class ApprovalContext
 {
     public required long LegalEntityId { get; init; }
     public required string QuoteType { get; init; }
+    /// <summary>Policies without a quotation type apply to all of them.</summary>
+    public long? QuotationTypeId { get; init; }
     public string? CustomerSegment { get; init; }
     public required IReadOnlyList<ActivityMargin> Activities { get; init; }
     public decimal TotalMarginBase { get; init; }
@@ -131,14 +133,16 @@ public sealed class ApprovalEngine
         }
     }
 
-    /// <summary>Most specific policy in force: exact quote type beats ANY, matching segment beats blank, latest start wins.</summary>
+    /// <summary>Most specific policy in force: own quotation type beats blank, exact quote type beats ANY, matching segment beats blank, latest start wins.</summary>
     public static MarginPolicy? PolicyFor(long serviceTypeId, ApprovalContext ctx, IReadOnlyList<MarginPolicy> policies) =>
         policies
             .Where(p => p.IsActive && p.LegalEntityId == ctx.LegalEntityId && p.ServiceTypeId == serviceTypeId)
             .Where(p => p.ValidFrom <= ctx.AsOf && (p.ValidTo is null || p.ValidTo >= ctx.AsOf.Date))
             .Where(p => p.QuoteType == "ANY" || p.QuoteType == ctx.QuoteType)
+            .Where(p => p.QuotationTypeId is null || p.QuotationTypeId == ctx.QuotationTypeId)
             .Where(p => p.CustomerSegment is null || p.CustomerSegment == ctx.CustomerSegment)
-            .OrderByDescending(p => p.QuoteType == ctx.QuoteType)
+            .OrderByDescending(p => p.QuotationTypeId is not null)
+            .ThenByDescending(p => p.QuoteType == ctx.QuoteType)
             .ThenByDescending(p => p.CustomerSegment is not null)
             .ThenByDescending(p => p.ValidFrom)
             .FirstOrDefault();

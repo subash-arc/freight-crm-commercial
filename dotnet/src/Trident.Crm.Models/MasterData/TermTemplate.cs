@@ -12,6 +12,7 @@ public partial class TermTemplate : AuditedEntity
     [Required, MaxLength(30)] public string TermCode { get; set; } = "";
     [Required, MaxLength(20), AllowedValues("INCLUSION", "EXCLUSION", "CONDITION", "VALIDITY", "FX", "LIABILITY", "PAYMENT")] public string TermCategory { get; set; } = "";
     public long? ServiceTypeId { get; set; }
+    public long? QuotationTypeId { get; set; }
     public long? LegalEntityId { get; set; }
     [Required, MaxLength(4000)] public string TermText { get; set; } = "";
     public int SortNo { get; set; }

@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi } from '../api/endpoints'
 import { useLookupMap } from '../components/hooks'
+import { useQuotationTypes } from '../meta/quotationTypes'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 import VersionEditor from './VersionEditor'
 
@@ -11,6 +12,7 @@ export default function QuotePage() {
   const qc = useQueryClient()
   const warnings = (useLocation().state as { warnings?: string[] } | null)?.warnings ?? []
   const q = useQuery({ queryKey: ['quote', id], queryFn: () => quotesApi.detail(id) })
+  const types = useQuotationTypes()
   const parties = useLookupMap('party')
   const [versionId, setVersionId] = useState<number | null>(null)
   useEffect(() => { if (q.data && versionId == null) setVersionId(q.data.header.currentVersionId ?? q.data.versions.at(-1)?.quoteVersionId ?? null) }, [q.data, versionId])
@@ -20,6 +22,7 @@ export default function QuotePage() {
   if (q.error) return <ErrorBox error={q.error} />
   if (!q.data) return <p className="muted">Loading…</p>
   const h = q.data.header
+  const setup = types.of(h.quotationTypeId)
   // after a revision the header points at the new version: follow it
   const current = h.currentVersionId
   const shown = versionId && q.data.versions.some(v => v.quoteVersionId === versionId) ? versionId : current
@@ -28,7 +31,7 @@ export default function QuotePage() {
     <>
       <div className="page-head">
         <div><h2>{h.quoteNo} <Badge value={h.headerStatus} /></h2>
-          <div className="muted">{parties.get(h.customerId)} · {h.quoteType?.toLowerCase()} · {h.direction?.toLowerCase()} · {h.serviceScope}
+          <div className="muted">{parties.get(h.customerId)} · {setup.name} · {h.quoteType?.toLowerCase()}{setup.isFreight && <> · {h.direction?.toLowerCase()}</>} · {setup.scopeNames(h.serviceScope)}
             {h.customerRef && <> · ref {h.customerRef}</>}</div></div>
         <div className="row gap">
           {h.headerStatus === 'WON' &&
@@ -44,7 +47,7 @@ export default function QuotePage() {
           </button>
         ))}
       </div>
-      {shown && <VersionEditor key={shown} versionId={shown} onChanged={changed} />}
+      {shown && <VersionEditor key={shown} versionId={shown} quotationTypeId={h.quotationTypeId} onChanged={changed} />}
       <Section title="History">
         <table className="grid"><thead><tr><th>When</th><th>Level</th><th>From</th><th>To</th><th>Remarks</th></tr></thead>
           <tbody>{[...q.data.history].reverse().map(x => (

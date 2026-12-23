@@ -9,11 +9,12 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 
 | Order | File | What it does |
 |---|---|---|
-| 1 | `CRM_01_install.sql` | Pre-checks, then 64 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (64 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
-| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, six standard quotation templates. Also sample users and parties for testing. |
+| 1 | `CRM_01_install.sql` | Pre-checks, then 67 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (67 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
+| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, six standard quotation templates. Also sample users and parties for testing. |
 | Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_04_upgrade_quote_templates.sql` | Only for a database installed before quotation templates: adds five tables and `CRM_TEMPLATE_PKG`, then the six standard templates. Run it after `CRM_03`; it stops before changing anything if 03 is missing. Touches no existing data. Safe to run again. |
-| Undo | `CRM_99_rollback.sql` | Drops only the 64 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
+| Upgrade | `CRM_05_upgrade_quotation_types.sql` | Only for a database installed before quotation types: adds three tables, the quotation type on quotes, templates, margin policies and terms, six units and the code HDL, then replaces three packages. Existing quotes become Freight and customs. Run it after `CRM_04`; it stops before changing anything if 04 is missing. No row is deleted and no price changes. Safe to run again. |
+| Undo | `CRM_99_rollback.sql` | Drops only the 67 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
 The pre-checks stop the install before anything changes when the database is older than 12c, the schema lacks
@@ -30,12 +31,13 @@ python db/tools/build_install.py
 
 | Source file | Contents |
 |---|---|
-| `01_tables.sql` | 64 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
+| `01_tables.sql` | 67 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_05`). `CRM_03` and `CRM_04` are kept as released and no longer generated; they stop on a database that already has quotation types |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
+| `seed/quotation_types.sql` | Quotation types with their services, charge names and terms |
 | `seed/quote_templates.sql` | The six standard quotation templates, without prices |
 
 The build fails if any name is longer than 30 characters (the 12c limit). The schema is already deployed, so a change to
@@ -45,7 +47,7 @@ an existing table needs its own ALTER script rather than a re-run of the install
 
 | Area | Package | Tables |
 |---|---|---|
-| Master data | `CRM_MASTER_PKG` | COUNTRY, CURRENCY, LEGAL_ENTITY, ENTITY_CURRENCY, BRANCH, LOCATION, SERVICE_TYPE (activity), EQUIPMENT_TYPE, PACKAGE_TYPE, INCOTERM, TAX_CODE, TAX_RULE, CHARGE_CODE, HS_CODE, FX_RATE, TERM_TEMPLATE, MARGIN_POLICY, ROLE, APPROVAL_RULE, DOC_SEQUENCE |
+| Master data | `CRM_MASTER_PKG` | COUNTRY, CURRENCY, LEGAL_ENTITY, ENTITY_CURRENCY, BRANCH, LOCATION, SERVICE_TYPE (activity), EQUIPMENT_TYPE, PACKAGE_TYPE, INCOTERM, TAX_CODE, TAX_RULE, CHARGE_CODE, QUOTATION_TYPE, QUOTATION_TYPE_SERVICE, QUOTATION_TYPE_CHARGE, HS_CODE, FX_RATE, TERM_TEMPLATE, MARGIN_POLICY, ROLE, APPROVAL_RULE, DOC_SEQUENCE |
 | Security | `CRM_SECURITY_PKG` | APP_USER, USER_ROLE |
 | Parties and CRM hooks | `CRM_PARTY_PKG` | PARTY, CONTACT, LEAD, OPPORTUNITY, ACTIVITY (CRM tables are thin stubs so the foreign keys exist now) |
 | Quotes | `CRM_QUOTE_PKG` | QUOTE_HEADER, QUOTE_VERSION, QUOTE_OPTION, QUOTE_CARGO_LINE, QUOTE_LEG, LEG_AIR, LEG_OCEAN, LEG_ROAD, LEG_RAIL, LEG_CUSTOMS, LEG_CUSTOMS_LINE, LEG_COURIER, LEG_EQUIPMENT, QUOTE_CHARGE, QUOTE_TERM, FX_SNAPSHOT, FX_SNAPSHOT_RATE, QUOTE_STATUS_HISTORY, QUOTE_APPROVAL, QUOTE_DOCUMENT, QUOTE_ACCEPTANCE |
@@ -66,7 +68,7 @@ A charge code says only what the money is for. Everything else is a parameter on
 | Origin or destination? | `CHARGE_SIDE`; required when the code has `IS_SIDE_REQUIRED = 1` |
 | Which exact fee? | `DESCRIPTION` (for example "Telex release" on `DOC`) |
 
-When the unit is left empty, the code's `DEFAULT_BASIS` applies, then the service's `DEFAULT_BASIS`.
+When the unit is left empty, the quotation type's unit for the code applies, then the code's `DEFAULT_BASIS`, then the service's `DEFAULT_BASIS`.
 
 | Code | Name | Replaces |
 |---|---|---|
@@ -80,7 +82,19 @@ When the unit is left empty, the code's `DEFAULT_BASIS` applies, then the servic
 | CLR | Customs clearance fee | CLR-FEE, CLR-HSL |
 | GOV | Customs and authority fees | BOE, PERMIT |
 | STOR | Storage | WH-STOR |
-| DO, INSP, DUTY, IMP-VAT, INS, ADMIN | unchanged | |
+| HDL | Handling | new: loading, unloading and other handling work |
+| ADMIN | Admin / service fee | renamed from Admin / handling fee |
+| DO, INSP, DUTY, IMP-VAT, INS | unchanged | |
+
+## Quotation types
+
+`CRM_QUOTATION_TYPE` says what kind of work a quote is for. `QUOTE_TYPE` (SPOT, CONTRACT, TENDER) is separate and shown as "Pricing basis".
+
+- `IS_FREIGHT = 0` hides the freight fields on the screens; the API keeps such a quote DOMESTIC, without Incoterm, shipper, consignee or notify party.
+- `QUOTATION_TYPE_SERVICE` and `QUOTATION_TYPE_CHARGE` list what the type offers, the name it is shown under and its usual unit. A type with no rows offers everything under its standard name (Freight and customs).
+- A new type is set up as data, on the Master data screen. It reuses the charge codes above: only the displayed name differs.
+- `QUOTATION_TYPE_ID` on `MARGIN_POLICY` and `TERM_TEMPLATE` is optional; empty applies to every type, and a policy for the type wins over a general one.
+- The type is fixed once the quote is created.
 
 ## Quotation templates
 

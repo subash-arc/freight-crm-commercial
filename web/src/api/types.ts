@@ -73,7 +73,7 @@ export interface ServiceType extends Audited {
   modeGroup: 'AIR' | 'OCEAN' | 'ROAD' | 'RAIL' | 'CUSTOMS' | 'COURIER' | 'WAREHOUSE' | 'INSURANCE' | 'GENERAL';
   volumetricDivisor?: number | null;
   cbmToKgFactor?: number | null;
-  defaultBasis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  defaultBasis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
   sortNo?: number;
   isActive?: boolean;
 }
@@ -138,7 +138,7 @@ export interface ChargeCode extends Audited {
   chargeCodeId?: number | null;
   code: string;
   chargeName: string;
-  defaultBasis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  defaultBasis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
   isSideRequired?: boolean;
   chargeCategory: 'FREIGHT' | 'ORIGIN' | 'DESTINATION' | 'CUSTOMS' | 'SURCHARGE' | 'PASS_THROUGH' | 'DOCUMENT' | 'OTHER';
   defaultBilling?: 'MARGIN' | 'AT_COST' | 'DISBURSEMENT';
@@ -148,6 +148,33 @@ export interface ChargeCode extends Audited {
   glCostAccount?: string | null;
   applicableServices?: string | null;
   isActive?: boolean;
+}
+
+export interface QuotationType extends Audited {
+  quotationTypeId?: number | null;
+  typeCode: string;
+  typeName: string;
+  description?: string | null;
+  isFreight?: boolean;
+  sortNo: number;
+  isActive?: boolean;
+}
+
+export interface QuotationTypeService extends Audited {
+  quotationTypeServiceId?: number | null;
+  quotationTypeId: number;
+  serviceTypeId: number;
+  displayName?: string | null;
+  sortNo: number;
+}
+
+export interface QuotationTypeCharge extends Audited {
+  quotationTypeChargeId?: number | null;
+  quotationTypeId: number;
+  chargeCodeId: number;
+  displayName?: string | null;
+  defaultBasis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  sortNo: number;
 }
 
 export interface HsCode extends Audited {
@@ -177,6 +204,7 @@ export interface TermTemplate extends Audited {
   termCode: string;
   termCategory: 'INCLUSION' | 'EXCLUSION' | 'CONDITION' | 'VALIDITY' | 'FX' | 'LIABILITY' | 'PAYMENT';
   serviceTypeId?: number | null;
+  quotationTypeId?: number | null;
   legalEntityId?: number | null;
   termText: string;
   sortNo?: number;
@@ -189,6 +217,7 @@ export interface MarginPolicy extends Audited {
   legalEntityId: number;
   serviceTypeId: number;
   quoteType?: 'ANY' | 'SPOT' | 'CONTRACT' | 'TENDER';
+  quotationTypeId?: number | null;
   customerSegment?: string | null;
   targetMarginPct: number;
   floorMarginPct: number;
@@ -359,6 +388,7 @@ export interface QuoteHeader extends Audited {
   salespersonId?: number | null;
   ownerUserId: number;
   quoteType?: 'SPOT' | 'CONTRACT' | 'TENDER';
+  quotationTypeId: number;
   direction: 'IMPORT' | 'EXPORT' | 'CROSS_TRADE' | 'DOMESTIC';
   serviceScope?: string | null;
   customerRef?: string | null;
@@ -600,7 +630,7 @@ export interface QuoteCharge extends Audited {
   chargeCodeId: number;
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
   description?: string | null;
-  basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
+  basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
   equipmentTypeId?: number | null;
   quantity?: number;
   buyRate?: number | null;
@@ -768,7 +798,7 @@ export interface ContractRate extends Audited {
   chargeCodeId: number;
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
   description?: string | null;
-  basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
+  basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
   rate: number;
   currencyId: number;
   minAmount?: number | null;
@@ -796,7 +826,7 @@ export interface VendorRfqReply extends Audited {
   vendorRfqId: number;
   chargeCodeId: number;
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
-  basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
+  basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
   equipmentTypeId?: number | null;
   rate: number;
   currencyId: number;
@@ -860,6 +890,7 @@ export interface QuoteTemplate extends Audited {
   legalEntityId?: number | null;
   customerId?: number | null;
   quoteType?: 'SPOT' | 'CONTRACT' | 'TENDER' | null;
+  quotationTypeId: number;
   direction?: 'IMPORT' | 'EXPORT' | 'CROSS_TRADE' | 'DOMESTIC' | null;
   serviceScope?: string | null;
   quoteCurrencyId?: number | null;
@@ -909,7 +940,7 @@ export interface TemplateCharge extends Audited {
   chargeCodeId: number;
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
   description?: string | null;
-  basis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  basis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
   equipmentTypeId?: number | null;
   quantity?: number;
   buyRate?: number | null;

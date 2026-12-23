@@ -403,6 +403,12 @@
           "PER_HS_LINE",
           "PER_BOE",
           "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
           "PER_DAY",
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
@@ -808,6 +814,12 @@
           "PER_HS_LINE",
           "PER_BOE",
           "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
           "PER_DAY",
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
@@ -887,6 +899,181 @@
         "name": "isActive",
         "label": "Is active",
         "type": "bool",
+        "required": true
+      }
+    ]
+  },
+  "quotationType": {
+    "table": "CRM_QUOTATION_TYPE",
+    "route": "quotation-type",
+    "label": "Quotation type",
+    "key": "quotationTypeId",
+    "area": "master",
+    "master": true,
+    "parent": null,
+    "display": "typeName",
+    "deletable": false,
+    "fields": [
+      {
+        "name": "typeCode",
+        "label": "Type code",
+        "type": "string",
+        "maxLength": 20,
+        "required": true
+      },
+      {
+        "name": "typeName",
+        "label": "Type name",
+        "type": "string",
+        "maxLength": 100,
+        "required": true
+      },
+      {
+        "name": "description",
+        "label": "Description",
+        "type": "string",
+        "maxLength": 500
+      },
+      {
+        "name": "isFreight",
+        "label": "Shows freight fields",
+        "type": "bool",
+        "required": true
+      },
+      {
+        "name": "sortNo",
+        "label": "Sort no",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "isActive",
+        "label": "Is active",
+        "type": "bool",
+        "required": true
+      }
+    ]
+  },
+  "quotationTypeService": {
+    "table": "CRM_QUOTATION_TYPE_SERVICE",
+    "route": "quotation-type-service",
+    "label": "Services offered (none = all)",
+    "key": "quotationTypeServiceId",
+    "area": "master",
+    "master": false,
+    "parent": "quotationTypeId",
+    "display": null,
+    "deletable": true,
+    "fields": [
+      {
+        "name": "quotationTypeId",
+        "label": "Quotation type",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
+      },
+      {
+        "name": "serviceTypeId",
+        "label": "Service type",
+        "type": "number",
+        "ref": {
+          "entity": "serviceType",
+          "key": "serviceTypeId",
+          "display": "serviceName"
+        },
+        "required": true
+      },
+      {
+        "name": "displayName",
+        "label": "Name on this type",
+        "type": "string",
+        "maxLength": 100
+      },
+      {
+        "name": "sortNo",
+        "label": "Sort no",
+        "type": "int",
+        "required": true
+      }
+    ]
+  },
+  "quotationTypeCharge": {
+    "table": "CRM_QUOTATION_TYPE_CHARGE",
+    "route": "quotation-type-charge",
+    "label": "Charges offered (none = all)",
+    "key": "quotationTypeChargeId",
+    "area": "master",
+    "master": false,
+    "parent": "quotationTypeId",
+    "display": null,
+    "deletable": true,
+    "fields": [
+      {
+        "name": "quotationTypeId",
+        "label": "Quotation type",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
+      },
+      {
+        "name": "chargeCodeId",
+        "label": "Charge code",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "chargeCode",
+          "key": "chargeCodeId",
+          "display": "chargeName"
+        }
+      },
+      {
+        "name": "displayName",
+        "label": "Name on this type",
+        "type": "string",
+        "maxLength": 150
+      },
+      {
+        "name": "defaultBasis",
+        "label": "Default basis",
+        "type": "string",
+        "maxLength": 30,
+        "options": [
+          "PER_SHIPMENT",
+          "PER_CONTAINER",
+          "PER_KG",
+          "PER_CHARGEABLE_KG",
+          "PER_CBM",
+          "PER_WM",
+          "PER_BL",
+          "PER_AWB",
+          "PER_TRUCK",
+          "PER_HS_LINE",
+          "PER_BOE",
+          "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
+          "PER_DAY",
+          "PCT_OF_VALUE",
+          "PCT_OF_FREIGHT",
+          "LUMPSUM"
+        ]
+      },
+      {
+        "name": "sortNo",
+        "label": "Sort no",
+        "type": "int",
         "required": true
       }
     ]
@@ -1068,6 +1255,16 @@
         }
       },
       {
+        "name": "quotationTypeId",
+        "label": "Quotation type",
+        "type": "number",
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
+      },
+      {
         "name": "legalEntityId",
         "label": "Legal entity",
         "type": "number",
@@ -1139,7 +1336,7 @@
       },
       {
         "name": "quoteType",
-        "label": "Quote type",
+        "label": "Pricing basis",
         "type": "string",
         "maxLength": 20,
         "required": true,
@@ -1149,6 +1346,16 @@
           "CONTRACT",
           "TENDER"
         ]
+      },
+      {
+        "name": "quotationTypeId",
+        "label": "Quotation type",
+        "type": "number",
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
       },
       {
         "name": "customerSegment",
@@ -2239,7 +2446,7 @@
       },
       {
         "name": "quoteType",
-        "label": "Quote type",
+        "label": "Pricing basis",
         "type": "string",
         "maxLength": 20,
         "required": true,
@@ -2248,6 +2455,17 @@
           "CONTRACT",
           "TENDER"
         ]
+      },
+      {
+        "name": "quotationTypeId",
+        "label": "Quotation type",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
       },
       {
         "name": "direction",
@@ -3971,6 +4189,12 @@
           "PER_HS_LINE",
           "PER_BOE",
           "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
           "PER_DAY",
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
@@ -5148,6 +5372,12 @@
           "PER_HS_LINE",
           "PER_BOE",
           "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
           "PER_DAY",
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
@@ -5349,6 +5579,12 @@
           "PER_HS_LINE",
           "PER_BOE",
           "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
           "PER_DAY",
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
@@ -5732,7 +5968,7 @@
       },
       {
         "name": "quoteType",
-        "label": "Quote type",
+        "label": "Pricing basis",
         "type": "string",
         "maxLength": 20,
         "options": [
@@ -5740,6 +5976,17 @@
           "CONTRACT",
           "TENDER"
         ]
+      },
+      {
+        "name": "quotationTypeId",
+        "label": "Quotation type",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
       },
       {
         "name": "direction",
@@ -6111,6 +6358,12 @@
           "PER_HS_LINE",
           "PER_BOE",
           "PER_PALLET",
+          "PER_ORDER",
+          "PER_PIECE",
+          "PER_CARTON",
+          "PER_SQM",
+          "PER_HOUR",
+          "PER_DROP",
           "PER_DAY",
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",

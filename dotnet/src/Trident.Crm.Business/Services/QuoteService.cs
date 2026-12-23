@@ -86,14 +86,20 @@ public sealed class QuoteService(
 
         var template = req.QuoteTemplateId is { } templateId
             ? await templates.GetForQuoteAsync(templateId, req.LegalEntityId, req.CustomerId, ct) : null;
+        var setup = await refData.QuotationTypeAsync(req.QuotationTypeId ?? template?.Template.QuotationTypeId, ct);
+        if (!setup.Type.IsActive) throw new BusinessRuleException($"Quotation type {setup.Type.TypeName} is no longer in use.");
+        if (template is not null && template.Template.QuotationTypeId != setup.Id)
+            throw new BusinessRuleException($"Template '{template.Template.TemplateName}' is for another quotation type.");
+        var direction = setup.DirectionFor(req.Direction);
         var warnings = new List<string>();
         var services = await refData.ServiceTypesByCodeAsync(ct);
         var requested = req.Services.Select(s => services.TryGetValue(s, out var st) ? st
             : throw new BusinessRuleException($"Unknown service '{s}'.")).ToList();
-        if (template is not null) requested = await MergeTemplateServicesAsync(template, requested, warnings, ct);
+        foreach (var s in requested) setup.EnsureOffers(s);
+        if (template is not null) requested = await MergeTemplateServicesAsync(template, requested, setup, warnings, ct);
 
         var policies = await master.ListMarginPoliciesInForceAsync(req.LegalEntityId, DateTime.Today, ct);
-        var ctxForPolicy = new ApprovalContext { LegalEntityId = req.LegalEntityId, QuoteType = req.QuoteType, CustomerSegment = customer.CustomerSegment, Activities = [] };
+        var ctxForPolicy = new ApprovalContext { LegalEntityId = req.LegalEntityId, QuoteType = req.QuoteType, QuotationTypeId = setup.Id, CustomerSegment = customer.CustomerSegment, Activities = [] };
         var validityDays = requested
             .Select(s => ApprovalEngine.PolicyFor(s.ServiceTypeId!.Value, ctxForPolicy, policies)?.DefaultValidityDays)
             .Where(d => d is not null).Select(d => d!.Value).DefaultIfEmpty(FallbackValidityDays).Min();
@@ -112,14 +118,15 @@ public sealed class QuoteService(
                 SalespersonId = req.SalespersonId,
                 OwnerUserId = user.UserId,
                 QuoteType = req.QuoteType,
-                Direction = req.Direction,
+                QuotationTypeId = setup.Id,
+                Direction = direction,
                 ServiceScope = string.Join("+", requested.Select(s => s.ServiceCode)),
                 CustomerRef = req.CustomerRef,
                 EnquiryChannel = req.EnquiryChannel,
                 EnquiryReceivedAt = req.EnquiryReceivedAt
             }, user.UserId, ct);
 
-            var version = await versions.SaveAsync(new QuoteVersion
+            var draft = new QuoteVersion
             {
                 QuoteHeaderId = header.QuoteHeaderId!.Value,
                 VersionNo = 1,
@@ -132,7 +139,9 @@ public sealed class QuoteService(
                 PaymentTermsDays = template?.Template.PaymentTermsDays ?? customer.CreditTermsDays,
                 Remarks = template?.Template.Remarks,
                 FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, user.UserId, ct)
-            }, user.UserId, ct);
+            };
+            setup.Clean(draft);
+            var version = await versions.SaveAsync(draft, user.UserId, ct);
             var versionId = version.QuoteVersionId!.Value;
 
             var option = await options.SaveAsync(new QuoteOption
@@ -143,18 +152,18 @@ public sealed class QuoteService(
             var optionId = option.QuoteOptionId!.Value;
             if (template is null)
             {
-                await CreateLegsAsync(versionId, optionId, requested, req.Direction, 0, null, user.UserId, ct);
-                await AddDefaultTermsAsync(versionId, req.LegalEntityId, requested, user.UserId, ct);
+                await CreateLegsAsync(versionId, optionId, requested, direction, 0, null, user.UserId, ct);
+                await AddDefaultTermsAsync(versionId, req.LegalEntityId, setup.Id, requested, user.UserId, ct);
             }
             else
             {
-                var applied = await templates.ApplyAsync(template, version, optionId, req.Direction,
+                var applied = await templates.ApplyAsync(template, version, optionId, direction,
                     requested.Select(s => s.ServiceTypeId!.Value).ToHashSet(), user.UserId, ct);
                 warnings.AddRange(applied.Warnings);
                 var extra = requested.Where(s => template.Legs.All(l => l.Leg.ServiceTypeId != s.ServiceTypeId)).ToList();
-                await CreateLegsAsync(versionId, optionId, extra, req.Direction, applied.LastSeqNo, applied.FreightLegId, user.UserId, ct);
+                await CreateLegsAsync(versionId, optionId, extra, direction, applied.LastSeqNo, applied.FreightLegId, user.UserId, ct);
                 // a template without terms of its own gets the usual ones
-                if (template.Terms.Count == 0) await AddDefaultTermsAsync(versionId, req.LegalEntityId, requested, user.UserId, ct);
+                if (template.Terms.Count == 0) await AddDefaultTermsAsync(versionId, req.LegalEntityId, setup.Id, requested, user.UserId, ct);
                 if (applied.HasPrices)
                 {
                     try { await RecalculateCoreAsync(versionId, user.UserId, ct); }
@@ -166,7 +175,7 @@ public sealed class QuoteService(
                 null, null, null, null,
                 template is null ? "Quote created" : $"Quote created from template '{template.Template.TemplateName}'", user.UserId, ct);
             await events.PublishAsync(CrmEvents.QuoteCreated, Aggregate, header.QuoteHeaderId.Value,
-                new { header.QuoteHeaderId, header.QuoteNo, header.CustomerId, header.LegalEntityId, header.OpportunityId, versionId, req.QuoteTemplateId },
+                new { header.QuoteHeaderId, header.QuoteNo, header.CustomerId, header.LegalEntityId, header.OpportunityId, versionId, req.QuoteTemplateId, quotationType = setup.Type.TypeCode },
                 user.UserId, ct);
             return header.QuoteHeaderId.Value;
         }, ct);
@@ -178,13 +187,15 @@ public sealed class QuoteService(
 
     /// <summary>The template's services that were kept, in template order, then the ones added on top.</summary>
     private async Task<List<ServiceType>> MergeTemplateServicesAsync(TemplateBundle template, List<ServiceType> requested,
-        List<string> warnings, CancellationToken ct)
+        QuotationTypeSetup setup, List<string> warnings, CancellationToken ct)
     {
         var types = await refData.ServiceTypesAsync(ct);
         var fromTemplate = template.Legs.Select(l => types[l.Leg.ServiceTypeId]).DistinctBy(s => s.ServiceTypeId).ToList();
         var retired = fromTemplate.Where(s => !s.IsActive).ToList();
         warnings.AddRange(retired.Select(s => $"{s.ServiceName} was left out because the service is no longer in use."));
-        return fromTemplate.Except(retired)
+        var notOffered = fromTemplate.Except(retired).Where(s => !setup.Offers(s)).ToList();
+        warnings.AddRange(notOffered.Select(s => $"{s.ServiceName} was left out because it is not offered on {setup.Type.TypeName} quotations."));
+        return fromTemplate.Except(retired).Except(notOffered)
             .Where(s => requested.Count == 0 || requested.Any(r => r.ServiceTypeId == s.ServiceTypeId))
             .Concat(requested.Where(r => fromTemplate.All(s => s.ServiceTypeId != r.ServiceTypeId)))
             .ToList();
@@ -238,12 +249,13 @@ public sealed class QuoteService(
         }
     }
 
-    private async Task AddDefaultTermsAsync(long versionId, long entityId, List<ServiceType> services, long userId, CancellationToken ct)
+    private async Task AddDefaultTermsAsync(long versionId, long entityId, long quotationTypeId, List<ServiceType> services, long userId, CancellationToken ct)
     {
         var serviceIds = services.Select(s => s.ServiceTypeId).ToHashSet();
         var defaults = (await refData.AllAsync<TermTemplate>(ct))
             .Where(t => t.IsActive && t.IsDefault)
             .Where(t => t.LegalEntityId is null || t.LegalEntityId == entityId)
+            .Where(t => t.QuotationTypeId is null || t.QuotationTypeId == quotationTypeId)
             .Where(t => t.ServiceTypeId is null || serviceIds.Contains(t.ServiceTypeId))
             .OrderBy(t => t.SortNo);
         foreach (var t in defaults)
@@ -265,6 +277,8 @@ public sealed class QuoteService(
         header.QuoteNo = current.QuoteNo;           // never renumbered
         header.LegalEntityId = current.LegalEntityId; // the issuing entity is fixed at creation
         header.OwnerUserId = current.OwnerUserId;
+        header.QuotationTypeId = current.QuotationTypeId; // services and charges were chosen for this type
+        header.Direction = (await refData.QuotationTypeAsync(header.QuotationTypeId, ct)).DirectionFor(header.Direction);
         return await headers.SaveAsync(header, user.UserId, ct);
     }
 
@@ -391,7 +405,7 @@ public sealed class QuoteService(
             var st = services[leg.ServiceTypeId];
             long? o = leg.OriginLocationId is { } oid && locations.TryGetValue(oid, out var lo) ? lo.CountryId : null;
             long? d = leg.DestinationLocationId is { } did && locations.TryGetValue(did, out var ld) ? ld.CountryId : null;
-            var place = TaxResolver.PlaceOfSupply(st.ModeGroup, o, d);
+            var place = TaxResolver.PlaceOfSupply(st.ModeGroup, header.Direction, o, d);
             c.TaxCodeId = TaxResolver.Resolve(rules, entity.CountryId, c.ChargeCategory, leg.ServiceTypeId, place, vatRegistered);
         }
     }
@@ -445,6 +459,7 @@ public sealed class QuoteService(
             {
                 LegalEntityId = header.LegalEntityId,
                 QuoteType = header.QuoteType,
+                QuotationTypeId = header.QuotationTypeId,
                 CustomerSegment = customer.CustomerSegment,
                 Activities = calc.Activities,
                 TotalMarginBase = v.MarginBase ?? 0m,
@@ -459,7 +474,8 @@ public sealed class QuoteService(
             };
             var rules = await refData.AllAsync<ApprovalRule>(ct);
             var policies = await master.ListMarginPoliciesInForceAsync(header.LegalEntityId, DateTime.Today, ct);
-            var names = (await refData.ServiceTypesAsync(ct)).ToDictionary(kv => kv.Key, kv => kv.Value.ServiceName);
+            var setup = await refData.QuotationTypeAsync(header.QuotationTypeId, ct);
+            var names = (await refData.ServiceTypesAsync(ct)).ToDictionary(kv => kv.Key, kv => setup.NameOf(kv.Value));
             var steps = approvalEngine.Evaluate(ctx, rules, policies, names);
 
             // an earlier round of approvals never carries over

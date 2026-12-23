@@ -5,11 +5,11 @@ import { quotesApi, templatesApi, type TemplateFromVersion, type TemplatePrices 
 import { canManage } from '../meta/templates'
 import { ErrorBox, Section } from '../components/ui'
 
-/** Turns the quote on screen into a template. Cargo, dates and HS lines are never copied. */
-export default function SaveAsTemplate({ versionId, onClose }: { versionId: number; onClose: () => void }) {
+/** Turns the quote on screen into a template. Goods, dates and HS lines are never copied. */
+export default function SaveAsTemplate({ versionId, freight, onClose }: { versionId: number; freight: boolean; onClose: () => void }) {
   const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
-  const [req, setReq] = useState<TemplateFromVersion>({ templateName: '', templateScope: 'CUSTOM', forThisCustomer: false, prices: 'EXCEPT_FREIGHT' })
+  const [req, setReq] = useState<TemplateFromVersion>({ templateName: '', templateScope: 'CUSTOM', forThisCustomer: false, prices: freight ? 'EXCEPT_FREIGHT' : 'ALL' })
   const set = (patch: Partial<TemplateFromVersion>) => setReq({ ...req, ...patch })
   const save = useMutation({
     mutationFn: () => templatesApi.fromVersion(versionId, req),
@@ -33,7 +33,7 @@ export default function SaveAsTemplate({ versionId, onClose }: { versionId: numb
           <input maxLength={500} value={req.description ?? ''} onChange={e => set({ description: e.target.value })} /></label>
         <label><span>Prices</span>
           <select value={req.prices} onChange={e => set({ prices: e.target.value as TemplatePrices })}>
-            <option value="EXCEPT_FREIGHT">Keep local charges, leave freight and surcharges empty</option>
+            {freight && <option value="EXCEPT_FREIGHT">Keep local charges, leave freight and surcharges empty</option>}
             <option value="ALL">Keep all prices</option>
             <option value="NONE">Keep no prices</option>
           </select></label>
@@ -44,7 +44,7 @@ export default function SaveAsTemplate({ versionId, onClose }: { versionId: numb
           </select></label>}
       </div>
       <p><label className="inline"><input type="checkbox" checked={req.forThisCustomer} onChange={e => set({ forThisCustomer: e.target.checked })} />
-        Only for this customer (also keeps their addresses, payment terms and importer code)</label></p>
+        Only for this customer (also keeps their addresses, payment terms{freight ? ' and importer code' : ''})</label></p>
       <ErrorBox error={save.error} />
     </Section>
   )

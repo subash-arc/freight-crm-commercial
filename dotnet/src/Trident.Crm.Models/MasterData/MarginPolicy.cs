@@ -12,6 +12,7 @@ public partial class MarginPolicy : AuditedEntity
     public long LegalEntityId { get; set; }
     public long ServiceTypeId { get; set; }
     [Required, MaxLength(20), AllowedValues("ANY", "SPOT", "CONTRACT", "TENDER")] public string QuoteType { get; set; } = "ANY";
+    public long? QuotationTypeId { get; set; }
     [MaxLength(20)] public string? CustomerSegment { get; set; }
     public decimal TargetMarginPct { get; set; }
     public decimal FloorMarginPct { get; set; }

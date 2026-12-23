@@ -16,6 +16,8 @@ namespace Trident.Crm.Business.Services;
 /// </summary>
 public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor currentUser, ReferenceData refData)
 {
+    private readonly Dictionary<long, QuotationTypeSetup> _typeOfVersion = new();
+
     /// <summary>URL segment → entity type for the version's child collections.</summary>
     public static readonly IReadOnlyDictionary<string, Type> Parts = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
     {
@@ -45,6 +47,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         v.ParentVersionId = current.ParentVersionId;
         v.RevisionReason ??= current.RevisionReason;
         v.FxSnapshotId = current.FxSnapshotId; // changed only by refresh-fx
+        (await QuotationTypeOfAsync(current.QuoteVersionId!.Value, ct)).Clean(v);
         if (v.ValidTo < v.ValidFrom) throw new BusinessRuleException("Valid to must be on or after valid from.");
         return await repo.SaveAsync(v, user.UserId, ct);
     }
@@ -59,12 +62,32 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         prop.SetValue(part, versionId);
 
         if (part is QuoteCharge charge) await ApplyChargeDefaultsAsync(charge, ct);
+        if (part is QuoteLeg changed) await CheckServiceOfferedAsync(changed, ct);
 
         var repo = sp.GetRequiredService<ICrudRepository<T>>();
         var isNewLeg = part is QuoteLeg { QuoteLegId: null };
         var saved = await repo.SaveAsync(part, user.UserId, ct);
         if (isNewLeg && saved is QuoteLeg leg) await CreateLegDetailAsync(leg, user.UserId, ct);
         return saved;
+    }
+
+    /// <summary>The quotation type of the quote a version belongs to.</summary>
+    private async Task<QuotationTypeSetup> QuotationTypeOfAsync(long versionId, CancellationToken ct)
+    {
+        if (_typeOfVersion.TryGetValue(versionId, out var hit)) return hit;
+        var version = await sp.GetRequiredService<ICrudRepository<QuoteVersion>>().GetAsync(versionId, ct) ?? throw new NotFoundException("Quote version not found.");
+        var header = await sp.GetRequiredService<ICrudRepository<QuoteHeader>>().GetAsync(version.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+        return _typeOfVersion[versionId] = await refData.QuotationTypeAsync(header.QuotationTypeId, ct);
+    }
+
+    /// <summary>A leg may only take a service its quotation type offers. A leg that already has the service stays editable.</summary>
+    private async Task CheckServiceOfferedAsync(QuoteLeg leg, CancellationToken ct)
+    {
+        if (!(await refData.ServiceTypesAsync(ct)).TryGetValue(leg.ServiceTypeId, out var st)) throw new BusinessRuleException("Unknown service type.");
+        var setup = await QuotationTypeOfAsync(leg.QuoteVersionId, ct);
+        if (setup.Offers(st)) return;
+        var before = leg.QuoteLegId is { } id ? await sp.GetRequiredService<ICrudRepository<QuoteLeg>>().GetAsync(id, ct) : null;
+        if (before?.ServiceTypeId != leg.ServiceTypeId) setup.EnsureOffers(st);
     }
 
     /// <summary>A new leg gets its empty mode-detail row (air, ocean, road, rail, courier, customs) so the editor can fill it in.</summary>
@@ -143,8 +166,14 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
                    ?? throw new BusinessRuleException("Unknown charge code.");
         if (c.QuoteChargeId is null && !code.IsActive)
             throw new BusinessRuleException($"Charge code {code.Code} is no longer in use.");
+        var setup = await QuotationTypeOfAsync(c.QuoteVersionId, ct);
+        if (!setup.Offers(code))
+        {
+            var before = c.QuoteChargeId is { } id ? await sp.GetRequiredService<ICrudRepository<QuoteCharge>>().GetAsync(id, ct) : null;
+            if (before?.ChargeCodeId != c.ChargeCodeId) setup.EnsureOffers(code);
+        }
         c.Basis = await CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct) ?? "";
-        if (string.IsNullOrEmpty(c.Basis)) c.Basis = code.DefaultBasis ?? await ServiceBasisAsync(c.QuoteLegId, ct);
+        if (string.IsNullOrEmpty(c.Basis)) c.Basis = setup.BasisFor(c.ChargeCodeId) ?? code.DefaultBasis ?? await ServiceBasisAsync(c.QuoteLegId, ct);
 
         // origin and destination charges follow the side chosen on the line; the rest take the code's category
         if (!string.IsNullOrEmpty(c.ChargeSide) && code.ChargeCategory is "ORIGIN" or "DESTINATION") c.ChargeCategory = c.ChargeSide;

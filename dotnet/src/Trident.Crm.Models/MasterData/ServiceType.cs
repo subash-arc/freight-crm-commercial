@@ -14,7 +14,7 @@ public partial class ServiceType : AuditedEntity
     [Required, MaxLength(20), AllowedValues("AIR", "OCEAN", "ROAD", "RAIL", "CUSTOMS", "COURIER", "WAREHOUSE", "INSURANCE", "GENERAL")] public string ModeGroup { get; set; } = "";
     public decimal? VolumetricDivisor { get; set; }
     public decimal? CbmToKgFactor { get; set; }
-    [MaxLength(30), AllowedValues("PER_SHIPMENT", "PER_CONTAINER", "PER_KG", "PER_CHARGEABLE_KG", "PER_CBM", "PER_WM", "PER_BL", "PER_AWB", "PER_TRUCK", "PER_HS_LINE", "PER_BOE", "PER_PALLET", "PER_DAY", "PCT_OF_VALUE", "PCT_OF_FREIGHT", "LUMPSUM")] public string? DefaultBasis { get; set; }
+    [MaxLength(30), AllowedValues("PER_SHIPMENT", "PER_CONTAINER", "PER_KG", "PER_CHARGEABLE_KG", "PER_CBM", "PER_WM", "PER_BL", "PER_AWB", "PER_TRUCK", "PER_HS_LINE", "PER_BOE", "PER_PALLET", "PER_ORDER", "PER_PIECE", "PER_CARTON", "PER_SQM", "PER_HOUR", "PER_DROP", "PER_DAY", "PCT_OF_VALUE", "PCT_OF_FREIGHT", "LUMPSUM")] public string? DefaultBasis { get; set; }
     public int SortNo { get; set; }
     public bool IsActive { get; set; } = true;
 }

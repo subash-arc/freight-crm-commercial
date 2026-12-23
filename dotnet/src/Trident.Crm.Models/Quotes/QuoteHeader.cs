@@ -18,6 +18,7 @@ public partial class QuoteHeader : AuditedEntity
     public long? SalespersonId { get; set; }
     public long OwnerUserId { get; set; }
     [Required, MaxLength(20), AllowedValues("SPOT", "CONTRACT", "TENDER")] public string QuoteType { get; set; } = "SPOT";
+    public long QuotationTypeId { get; set; }
     [Required, MaxLength(20), AllowedValues("IMPORT", "EXPORT", "CROSS_TRADE", "DOMESTIC")] public string Direction { get; set; } = "";
     [MaxLength(100)] public string? ServiceScope { get; set; }
     [MaxLength(100)] public string? CustomerRef { get; set; }

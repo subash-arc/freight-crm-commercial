@@ -44,6 +44,7 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
     p_salesperson_id IN CRM_QUOTE_HEADER.SALESPERSON_ID%TYPE,
     p_owner_user_id IN CRM_QUOTE_HEADER.OWNER_USER_ID%TYPE,
     p_quote_type IN CRM_QUOTE_HEADER.QUOTE_TYPE%TYPE,
+    p_quotation_type_id IN CRM_QUOTE_HEADER.QUOTATION_TYPE_ID%TYPE,
     p_direction IN CRM_QUOTE_HEADER.DIRECTION%TYPE,
     p_service_scope IN CRM_QUOTE_HEADER.SERVICE_SCOPE%TYPE,
     p_customer_ref IN CRM_QUOTE_HEADER.CUSTOMER_REF%TYPE,
@@ -467,6 +468,7 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
     p_text            IN VARCHAR2,
     p_from_date       IN DATE,
     p_to_date         IN DATE,
+    p_quotation_type_id IN NUMBER,
     p_cur             OUT SYS_REFCURSOR);
 
   -- Lifecycle setters. The business layer decides which transition is allowed;

@@ -129,16 +129,25 @@ public sealed class QuoteTemplateService(
             t.LegalEntityId ??= user.LegalEntityId;
         }
 
+        var setup = await refData.QuotationTypeAsync(t.QuotationTypeId, ct);
+        t.QuotationTypeId = setup.Id;
+        setup.Clean(t);
+        var codes = (await refData.AllAsync<ChargeCode>(ct)).ToDictionary(c => c.ChargeCodeId!.Value);
         var services = await refData.ServiceTypesAsync(ct);
         QuoteTemplates.Normalise(b, services.ToDictionary(s => s.Key, s => s.Value.ServiceCode));
         foreach (var l in b.Legs)
         {
             if (!services.TryGetValue(l.Leg.ServiceTypeId, out var st)) throw new BusinessRuleException("Unknown service type.");
+            setup.EnsureOffers(st);
             // the detail is checked by filling a scratch row with it
             if (LegDetails.For(st, 0, 0, t.Direction) is { } scratch) LegDetails.ApplyTemplateJson(scratch, l.Leg.DetailJson);
             if (l.Charges.Any(c => c.ChargeCodeId == 0)) throw new BusinessRuleException($"{st.ServiceName}: choose a charge code on every charge line.");
             if (l.Equipment.Any(e => e.EquipmentTypeId == 0)) throw new BusinessRuleException($"{st.ServiceName}: choose the equipment on every equipment line.");
-            foreach (var c in l.Charges) c.Basis = await edit.CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct);
+            foreach (var c in l.Charges)
+            {
+                c.Basis = await edit.CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct);
+                setup.EnsureOffers(codes[c.ChargeCodeId]);
+            }
         }
 
         await headers.SaveAsync(t, user.UserId, ct); // refuses a stale row version before anything is replaced
