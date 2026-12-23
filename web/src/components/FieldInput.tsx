@@ -39,7 +39,7 @@ export function RefSelect({ entity, value, onChange, disabled, required, filter 
   const meta = metaOf(entity)
   const { data } = useLookup<Record<string, unknown>>(entity)
   if (!meta) return <input value={value ?? ''} disabled />
-  const rows = (data ?? []).filter(r => !filter || filter(r) || Number(r[meta.key]) === value)
+  const rows = (data ?? []).filter(r => Number(r[meta.key]) === value || (r.isActive !== false && (!filter || filter(r))))
   const codeField = meta.fields.find(f => f.name.endsWith('Code') && f.name !== meta.display)?.name
   return (
     <select value={value ?? ''} disabled={disabled} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { EntityMeta } from '../meta/meta'
 import { FieldInput } from './FieldInput'
 
@@ -8,15 +8,19 @@ type Row = Record<string, unknown>
  * Inline grid editor for child rows (cargo, equipment, charges, terms...). Each row saves on its own,
  * carrying its rowVersion so the API can refuse a stale save.
  */
-export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRow, editable, onSave, onDelete, summary }: {
+export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRow, editable, onSave, onDelete, summary, cells = {} }: {
   meta: EntityMeta; rows: Row[]; columns: string[]; readOnlyColumns?: string[]; newRow: () => Row
   editable: boolean; onSave: (r: Row) => Promise<unknown>; onDelete?: (r: Row) => Promise<unknown>; summary?: (r: Row) => string
+  /** Custom input for a column, e.g. one that edits two fields together. */
+  cells?: Record<string, (row: Row, patch: (p: Row) => void, disabled: boolean) => ReactNode>
 }) {
   const [drafts, setDrafts] = useState<Row[]>(rows)
   const [busy, setBusy] = useState<number | null>(null)
   useEffect(() => setDrafts(rows), [rows])
   const fields = [...columns, ...readOnlyColumns].map(c => meta.fields.find(f => f.name === c)!).filter(Boolean)
   const dirty = (i: number) => JSON.stringify(drafts[i]) !== JSON.stringify(rows[i])
+
+  const patchRow = (i: number, p: Row) => setDrafts(d => d.map((x, k) => (k === i ? { ...x, ...p } : x)))
 
   const run = async (i: number, fn: () => Promise<unknown>) => {
     setBusy(i)
@@ -32,8 +36,10 @@ export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRo
             <tr key={String(r[meta.key] ?? `new-${i}`)} className={dirty(i) ? 'dirty' : ''}>
               {fields.map(f => (
                 <td key={f.name}>
-                  <FieldInput field={f} value={r[f.name] as never} disabled={!editable || readOnlyColumns.includes(f.name)}
-                    onChange={v => setDrafts(d => d.map((x, k) => (k === i ? { ...x, [f.name]: v } : x)))} />
+                  {cells[f.name]
+                    ? cells[f.name](r, p => patchRow(i, p), !editable || readOnlyColumns.includes(f.name))
+                    : <FieldInput field={f} value={r[f.name] as never} disabled={!editable || readOnlyColumns.includes(f.name)}
+                        onChange={v => patchRow(i, { [f.name]: v })} />}
                 </td>
               ))}
               {summary && <td className="muted small">{summary(r)}</td>}

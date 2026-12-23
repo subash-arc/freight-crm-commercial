@@ -5,6 +5,7 @@ import type { QuoteLeg, ServiceType } from '../api/types'
 import { metaOf } from '../meta/meta'
 import { RecordForm } from '../components/RecordForm'
 import { EditableTable } from '../components/EditableTable'
+import { UomSelect } from '../components/UomSelect'
 import { useLookup, useLookupMap } from '../components/hooks'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 
@@ -14,7 +15,7 @@ const VERSION_FIELDS = ['quoteCurrencyId', 'incotermId', 'incotermPlace', 'valid
   'cargoReadyDate', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'remarks']
 const LEG_FIELDS = ['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays',
   'preferredVendorId', 'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'remarks']
-const CHARGE_COLS = ['chargeCodeId', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
+const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
 const DETAIL: Record<string, { part: VersionPart; entity: string; fields: string[] }> = {
   AIR: { part: 'air', entity: 'legAir', fields: ['airlineId', 'routing', 'serviceLevel', 'volumetricDivisor', 'actualWeightKg', 'volumeWeightKg', 'chargeableWeightKg', 'weightBreak'] },
@@ -188,6 +189,8 @@ function LegCard({ leg, bundle, service, editable, savePart, delPart }: {
       <h4>Charges</h4>
       <EditableTable meta={metaOf('quoteCharge')} rows={charges as unknown as Row[]} editable={editable} columns={CHARGE_COLS}
         readOnlyColumns={['sellAmount', 'marginBase', 'taxCodeId']}
+        cells={{ basis: (r, patch, disabled) => (
+          <UomSelect basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />) }}
         newRow={() => ({ quoteLegId: leg.quoteLegId, seqNo: charges.length + 1, quantity: 1, sellCurrencyId: sellCcy, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
         onSave={savePart('charges')} onDelete={delPart('charges', 'quoteChargeId')} />
     </div>

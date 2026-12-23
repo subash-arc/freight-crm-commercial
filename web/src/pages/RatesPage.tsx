@@ -45,8 +45,9 @@ export default function RatesPage() {
           <label className="inline">Mapping template <RefSelect entity="rateMappingTemplate" value={templateId} onChange={setTemplateId} /></label>
           <button className="btn primary" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>Upload</button>
         </div>
-        <p className="muted small">Without a template, use these column headers: SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, EQUIPMENT_CODE,
-          WEIGHT_BREAK, CHARGE_CODE, BASIS, RATE, CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS. Carrier portals and email
+        <p className="muted small">Without a template, use these column headers: SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, CHARGE_CODE,
+          CHARGE_SIDE (ORIGIN or DESTINATION, needed for terminal handling), DESCRIPTION, UOM (40HC, 20GP, KG, BL…), WEIGHT_BREAK, RATE,
+          CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS. Carrier portals and email
           parsers can post the same rows to the inbound webhook.</p>
         <ErrorBox error={upload.error ?? publish.error} />
       </Section>
@@ -68,11 +69,12 @@ export default function RatesPage() {
       </Section>
       {open != null && rows.data && (
         <Section title="Rows" actions={<button className="btn small" onClick={() => setOpen(null)}>Close</button>}>
-          <table className="grid"><thead><tr><th>#</th><th>Service</th><th>Origin</th><th>Destination</th><th>Equipment</th><th>Charge</th>
+          <table className="grid"><thead><tr><th>#</th><th>Service</th><th>Origin</th><th>Destination</th><th>Charge</th><th>Side</th><th>Description</th><th>UOM</th>
             <th className="num">Rate</th><th>Ccy</th><th>Status</th><th>Error</th></tr></thead>
             <tbody>{rows.data.map(r => (
               <tr key={r.rateImportRowId}><td>{r.rowNo}</td><td>{r.serviceCode}</td><td>{r.originCode}</td><td>{r.destinationCode}</td>
-                <td>{r.equipmentCode}</td><td>{r.chargeCode}</td><td className="num">{r.rate}</td><td>{r.currencyCode}</td>
+                <td>{r.chargeCode}</td><td>{r.chargeSide?.toLowerCase()}</td><td>{r.description}</td>
+                <td>{r.equipmentCode ?? r.basis?.replace(/^PER_/, '').replace(/_/g, ' ').toLowerCase()}</td><td className="num">{r.rate}</td><td>{r.currencyCode}</td>
                 <td><Badge value={r.rowStatus} /></td><td className="error-text">{r.errorText}</td></tr>))}</tbody></table>
         </Section>
       )}
