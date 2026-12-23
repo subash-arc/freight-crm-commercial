@@ -35,7 +35,7 @@ export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRo
           {drafts.map((r, i) => (
             <tr key={String(r[meta.key] ?? `new-${i}`)} className={dirty(i) ? 'dirty' : ''}>
               {fields.map(f => (
-                <td key={f.name}>
+                <td key={f.name} className={`col-${f.name}`}>
                   {cells[f.name]
                     ? cells[f.name](r, p => patchRow(i, p), !editable || readOnlyColumns.includes(f.name))
                     : <FieldInput field={f} value={r[f.name] as never} disabled={!editable || readOnlyColumns.includes(f.name)}
