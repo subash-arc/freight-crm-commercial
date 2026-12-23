@@ -9,7 +9,8 @@ export function FieldInput({ field, value, onChange, disabled }: {
   field: FieldMeta; value: Value; onChange: (v: Value) => void; disabled?: boolean
 }) {
   const ro = disabled || field.readOnly
-  if (field.ref) return <RefSelect entity={field.ref.entity} value={value as number} onChange={onChange} disabled={ro} required={field.required} />
+  if (field.ref) return <RefSelect entity={field.ref.entity} value={value as number} onChange={onChange} disabled={ro} required={field.required}
+    filter={field.ref.only && (r => field.ref!.only!.values.includes(String(r[field.ref!.only!.field])))} />
   if (field.options)
     return (
       <select value={(value as string) ?? ''} disabled={ro} onChange={e => onChange(e.target.value || null)}>

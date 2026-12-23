@@ -5,11 +5,11 @@ import { quotesApi, templatesApi, type TemplateBundle, type TemplateLegBundle } 
 import type { QuoteTemplate, ServiceType, TemplateCharge, TemplateEquipment, TemplateLeg, TemplateTerm } from '../api/types'
 import { metaOf, type EntityMeta } from '../meta/meta'
 import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
-import { DETAIL, LEG_FIELDS, NOT_IN_TEMPLATE, hasEquipment } from '../meta/legFields'
+import { DETAIL, NOT_IN_TEMPLATE, hasEquipment, legFields } from '../meta/legFields'
 import { canEdit, canManage } from '../meta/templates'
 import { LocalTable } from '../components/LocalTable'
 import { RecordForm } from '../components/RecordForm'
-import { chargeCell, vehicleCell } from '../components/typeCells'
+import { PeriodSelect, chargeCell, vehicleCell } from '../components/typeCells'
 import { UomSelect } from '../components/UomSelect'
 import { useLookup } from '../components/hooks'
 import { ErrorBox, Section } from '../components/ui'
@@ -17,8 +17,8 @@ import { ErrorBox, Section } from '../components/ui'
 type Row = Record<string, unknown>
 
 const HEADER_FIELDS = ['templateName', 'description', 'legalEntityId', 'customerId', 'quoteType', 'direction', 'quoteCurrencyId',
-  'incotermId', 'incotermPlace', 'validityDays', 'paymentTermsDays', 'remarks']
-const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId',
+  'incotermId', 'incotermPlace', 'validityDays', 'termMonths', 'paymentTermsDays', 'remarks']
+const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'ratePeriod', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
 const BUY_COLS = ['buyRate', 'buyCurrencyId', 'vendorId']
 const EMPTY: TemplateBundle = { template: { templateName: '', quotationTypeId: 0, templateScope: 'CUSTOM', isActive: true }, legs: [], terms: [] }
@@ -141,7 +141,8 @@ function LegEditor({ value, all, services, setup, editable, showBuy, onChange, o
       <LocalTable<TemplateCharge> meta={setup.words('templateCharge')} rows={charges} editable={editable}
         columns={setup.fields(showBuy ? CHARGE_COLS : CHARGE_COLS.filter(c => !BUY_COLS.includes(c)))}
         cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => <UomSelect freight={setup.isFreight} basis={r.basis} equipmentTypeId={r.equipmentTypeId} disabled={disabled}
-          onChange={v => patch(v as Partial<TemplateCharge>)} /> }}
+          onChange={v => patch(v as Partial<TemplateCharge>)} />,
+          ratePeriod: (r, patch, disabled) => <PeriodSelect value={r.ratePeriod} disabled={disabled} onChange={v => patch({ ratePeriod: v })} /> }}
         newRow={() => ({ templateLegId: 0, quoteTemplateId: 0, chargeCodeId: 0, seqNo: charges.length + 1, quantity: 1, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
         onChange={c => onChange({ ...value, charges: c })} />
       {hasEquipment(mode) && <>
@@ -152,8 +153,8 @@ function LegEditor({ value, all, services, setup, editable, showBuy, onChange, o
           onChange={e => onChange({ ...value, equipment: e })} />
       </>}
       <details>
-        <summary>Route and service details</summary>
-        <RecordForm meta={optional(setup.words('templateLeg'))} value={leg as unknown as Row} only={setup.fields(LEG_FIELDS)} disabled={!editable}
+        <summary>{setup.isFreight ? 'Route and service details' : 'Service details'}</summary>
+        <RecordForm meta={optional(setup.words('templateLeg'))} value={leg as unknown as Row} only={setup.fields(legFields(mode))} disabled={!editable}
           onChange={v => onChange({ ...value, leg: v as unknown as TemplateLeg })} />
         {detail && <RecordForm meta={optional(setup.words(detail.entity))} value={leg.detailJson ? JSON.parse(leg.detailJson) as Row : {}} disabled={!editable}
           only={setup.fields(detail.fields).filter(f => !NOT_IN_TEMPLATE.has(f))} onChange={setDetail} />}

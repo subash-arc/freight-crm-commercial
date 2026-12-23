@@ -418,6 +418,7 @@ export interface QuoteVersion extends Audited {
   validityBasis?: 'QUOTE_DATE' | 'CARGO_READY' | 'VESSEL_SAILING';
   cargoReadyDate?: string | null;
   paymentTermsDays?: number | null;
+  termMonths?: number | null;
   shipperId?: number | null;
   consigneeId?: number | null;
   notifyPartyId?: number | null;
@@ -430,6 +431,8 @@ export interface QuoteVersion extends Audited {
   marginPct?: number | null;
   totalSellQuoteCcy?: number | null;
   totalTaxQuoteCcy?: number | null;
+  monthlySellQuoteCcy?: number | null;
+  oneOffSellQuoteCcy?: number | null;
   selectedOptionId?: number | null;
   versionStatus?: 'DRAFT' | 'PENDING_APPROVAL' | 'RELEASED' | 'SENT' | 'COUNTERED' | 'SUPERSEDED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'WITHDRAWN';
   approvalStatus?: 'NOT_SUBMITTED' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED' | 'NOT_REQUIRED';
@@ -610,6 +613,21 @@ export interface LegCourier extends Audited {
   dutyRiskBufferPct?: number | null;
 }
 
+export interface LegWarehouse extends Audited {
+  legWarehouseId?: number | null;
+  quoteLegId: number;
+  quoteVersionId: number;
+  locationId?: number | null;
+  storageType?: 'AMBIENT' | 'TEMP_CONTROLLED' | 'DANGEROUS_GOODS' | 'OPEN_YARD';
+  spaceType?: 'SHARED' | 'DEDICATED';
+  areaSqm?: number | null;
+  palletPositions?: number | null;
+  skuCount?: number | null;
+  operatingHours?: string | null;
+  integrationRequired?: boolean;
+  minMonthlyAmount?: number | null;
+}
+
 export interface LegEquipment extends Audited {
   legEquipmentId?: number | null;
   quoteLegId: number;
@@ -631,6 +649,7 @@ export interface QuoteCharge extends Audited {
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
   description?: string | null;
   basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
+  ratePeriod?: 'DAY' | 'WEEK' | 'MONTH' | 'ONCE' | null;
   equipmentTypeId?: number | null;
   quantity?: number;
   buyRate?: number | null;
@@ -799,6 +818,7 @@ export interface ContractRate extends Audited {
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
   description?: string | null;
   basis: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM';
+  ratePeriod?: 'DAY' | 'WEEK' | 'MONTH' | 'ONCE' | null;
   rate: number;
   currencyId: number;
   minAmount?: number | null;
@@ -898,6 +918,7 @@ export interface QuoteTemplate extends Audited {
   incotermPlace?: string | null;
   validityDays?: number | null;
   paymentTermsDays?: number | null;
+  termMonths?: number | null;
   remarks?: string | null;
   isActive?: boolean;
 }
@@ -941,6 +962,7 @@ export interface TemplateCharge extends Audited {
   chargeSide?: 'ORIGIN' | 'DESTINATION' | null;
   description?: string | null;
   basis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  ratePeriod?: 'DAY' | 'WEEK' | 'MONTH' | 'ONCE' | null;
   equipmentTypeId?: number | null;
   quantity?: number;
   buyRate?: number | null;

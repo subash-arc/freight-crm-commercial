@@ -168,4 +168,22 @@ public class QuoteTemplateTests
         Assert.Throws<BusinessRuleException>(() => LegDetails.ApplyTemplateJson(row, """{"freeDaysDetention":"many"}"""));
         Assert.Throws<BusinessRuleException>(() => LegDetails.ApplyTemplateJson(row, "not json"));
     }
+
+    [Fact]
+    public void A_contract_keeps_its_term_periods_quantities_and_warehouse_details()
+    {
+        var (h, b) = Quote();
+        b.Version.TermMonths = 12;
+        b.Charges[1].RatePeriod = "MONTH";
+        b.Warehouse = [new() { QuoteLegId = 30, StorageType = "TEMP_CONTROLLED", PalletPositions = 500 }];
+        var t = QuoteTemplates.FromVersion(h, b, new() { TemplateName = "T", Prices = TemplatePrices.All }, Library, Codes);
+
+        Assert.Equal(12, t.Template.TermMonths);
+        var line = t.Legs[0].Charges[1];
+        Assert.Equal(("MONTH", 900m), (line.RatePeriod, line.Quantity));
+        Assert.Equal("MONTH", QuoteTemplates.ToCharge(line, "T", 1, 1, Aed).RatePeriod);
+        var copy = new LegWarehouse();
+        LegDetails.ApplyTemplateJson(copy, t.Legs[0].Leg.DetailJson);
+        Assert.Equal(("TEMP_CONTROLLED", 500), (copy.StorageType, copy.PalletPositions));
+    }
 }

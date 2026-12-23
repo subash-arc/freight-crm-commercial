@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Trident.Crm.Models.Quotes;
 
 namespace Trident.Crm.Models.Dtos;
@@ -57,6 +58,7 @@ public sealed class QuoteVersionBundle
     public List<LegCustoms> Customs { get; set; } = [];
     public List<LegCustomsLine> CustomsLines { get; set; } = [];
     public List<LegCourier> Courier { get; set; } = [];
+    public List<LegWarehouse> Warehouse { get; set; } = [];
     public List<LegEquipment> Equipment { get; set; } = [];
     public List<QuoteCharge> Charges { get; set; } = [];
     public List<QuoteTerm> Terms { get; set; } = [];
@@ -123,6 +125,8 @@ public sealed class CreateQuoteRequest
     public long? IncotermId { get; set; }
     public string? IncotermPlace { get; set; }
     public DateTime? CargoReadyDate { get; set; }
+    /// <summary>Contract term; empty = the template's term, else a single job. Not used on freight.</summary>
+    [Range(1, 240)] public int? TermMonths { get; set; }
     /// <summary>Start from this template: its services, containers, charges, prices and terms are copied.</summary>
     public long? QuoteTemplateId { get; set; }
     /// <summary>

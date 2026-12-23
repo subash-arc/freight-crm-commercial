@@ -215,4 +215,102 @@ public class QuoteCalculatorTests
         var ex = Assert.Throws<Common.BusinessRuleException>(() => QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>()));
         Assert.Contains("No exchange rate", ex.Message);
     }
+
+    /// <summary>The 12-month example of the design document.</summary>
+    private static QuoteVersionBundle Contract(int? term = 12)
+    {
+        QuoteCharge Of(string basis, decimal qty, decimal sell, string? period, decimal? buy = null)
+        {
+            var c = Line(100, basis, qty, buy, Aed, sell, Aed, "OTHER", tax: 7);
+            c.RatePeriod = period;
+            return c;
+        }
+        var b = Bundle(Of("PER_PALLET", 500, 45, "MONTH", 40), Of("PER_PALLET", 400, 12, null), Of("PER_ORDER", 2000, 6, null),
+            Of("LUMPSUM", 1, 1500, "MONTH"), Of("LUMPSUM", 1, 5000, "ONCE", 6000));
+        b.Version.QuoteCurrencyId = Aed;
+        b.Version.TermMonths = term;
+        return b;
+    }
+
+    [Fact]
+    public void A_contract_totals_the_months_and_adds_one_off_lines_once()
+    {
+        var b = Contract();
+        var r = QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal> { [7] = 5m });
+
+        Assert.Equal(22500m, b.Charges[0].SellAmount);       // a line holds one month
+        Assert.Equal(40800m, b.Version.MonthlySellQuoteCcy);
+        Assert.Equal(5000m, b.Version.OneOffSellQuoteCcy);
+        Assert.Equal(494600m, b.Version.TotalSellQuoteCcy);
+        Assert.Equal(494600m, b.Version.TotalSellBase);
+        Assert.Equal(494600m, b.Legs[0].LegSellBase);
+        Assert.Equal(24730m, b.Version.TotalTaxQuoteCcy);    // 5% of the whole term
+        Assert.Equal(248600m, b.Version.MarginBase);         // 494,600 less 20,000 × 12 and 6,000
+        Assert.Equal(248600m, r.Activities.Single().MarginBase);
+        Assert.Equal(494600m, r.Activities.Single().SellBase);
+    }
+
+    [Theory]
+    [InlineData("DAY", 3000)]        // 2 × 50 × 30
+    [InlineData("WEEK", 433.33)]     // 2 × 50 × 52 / 12
+    [InlineData("MONTH", 100)]
+    [InlineData("ONCE", 100)]
+    [InlineData(null, 100)]
+    public void A_line_holds_the_amount_of_one_month(string? period, decimal expected)
+    {
+        var line = Line(100, "PER_PALLET", 2, null, Aed, 50, Aed);
+        line.RatePeriod = period;
+        var b = Bundle(line);
+        b.Version.TermMonths = 6;
+        QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>());
+        Assert.Equal(expected, line.SellAmount);
+    }
+
+    [Fact]
+    public void The_minimum_applies_to_the_month_not_to_one_day()
+    {
+        Assert.Equal(3000m, QuoteCalculator.LineAmount("PER_PALLET", 2, 50, 500m, "DAY"));
+        Assert.Equal(4000m, QuoteCalculator.LineAmount("PER_PALLET", 2, 50, 4000m, "DAY"));
+    }
+
+    [Fact]
+    public void A_rate_per_month_without_a_term_is_refused()
+    {
+        var b = Contract(term: null);
+        b.Charges[0].Description = "Storage";
+        var ex = Assert.Throws<BusinessRuleException>(() => QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>()));
+        Assert.Equal("Storage: a rate per month needs the contract term in months.", ex.Message);
+    }
+
+    [Fact]
+    public void Without_a_term_there_are_no_monthly_figures_and_a_one_off_line_counts_once()
+    {
+        var line = Line(100, "LUMPSUM", 1, null, Aed, 367.25m, Aed);
+        line.RatePeriod = "ONCE";
+        var b = Bundle(line);
+        b.Version.MonthlySellQuoteCcy = 1;                   // left over from a term that was removed
+        QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>());
+        Assert.Null(b.Version.MonthlySellQuoteCcy);
+        Assert.Null(b.Version.OneOffSellQuoteCcy);
+        Assert.Equal(100m, b.Version.TotalSellQuoteCcy);
+    }
+
+    [Theory]
+    [InlineData(12, 30, 86600)]      // setup 5,000 + the running month + one month of credit
+    [InlineData(12, 0, 45800)]
+    [InlineData(1, 90, 45800)]       // never more than the whole contract
+    public void Credit_check_of_a_contract_uses_what_can_be_unpaid_at_one_time(int term, int creditDays, decimal expected)
+    {
+        var b = Contract(term);
+        var r = QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>());
+        Assert.Equal(expected, QuoteCalculator.CreditExposure(b.Version.TotalSellBase!.Value, r, creditDays));
+    }
+
+    [Fact]
+    public void Credit_check_of_a_single_job_uses_the_whole_quote()
+    {
+        var b = Bundle(Line(100, "PER_SHIPMENT", 1, 80, Aed, 100, Aed));
+        var r = QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>());
+        Assert.Equal(100m, QuoteCalculator.CreditExposure(100m, r, 60));
+    }
 }

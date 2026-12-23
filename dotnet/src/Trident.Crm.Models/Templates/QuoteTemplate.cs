@@ -23,6 +23,7 @@ public partial class QuoteTemplate : AuditedEntity
     [MaxLength(200)] public string? IncotermPlace { get; set; }
     public int? ValidityDays { get; set; }
     public int? PaymentTermsDays { get; set; }
+    [Range(1, 240)] public int? TermMonths { get; set; }
     [MaxLength(2000)] public string? Remarks { get; set; }
     public bool IsActive { get; set; } = true;
 }

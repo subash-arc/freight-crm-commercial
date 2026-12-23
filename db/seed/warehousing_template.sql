@@ -1,0 +1,34 @@
+PROMPT quotation template for warehousing (no prices; edit or archive it on the Templates screen)
+DECLARE
+  v_type NUMBER;
+  v_cnt  NUMBER;
+  v_tpl  NUMBER;
+  v_leg  NUMBER;
+
+  PROCEDURE charge(p_code VARCHAR2, p_description VARCHAR2, p_basis VARCHAR2, p_period VARCHAR2) IS
+  BEGIN
+    INSERT INTO CRM_TEMPLATE_CHARGE (TEMPLATE_LEG_ID, QUOTE_TEMPLATE_ID, SEQ_NO, CHARGE_CODE_ID, DESCRIPTION, BASIS, RATE_PERIOD, CREATED_BY_ID)
+    VALUES (v_leg, v_tpl, (SELECT COUNT(*) + 1 FROM CRM_TEMPLATE_CHARGE WHERE TEMPLATE_LEG_ID = v_leg),
+            (SELECT CHARGE_CODE_ID FROM CRM_CHARGE_CODE WHERE CHARGE_CODE = p_code), p_description, p_basis, p_period, 0);
+  END;
+BEGIN
+  SELECT QUOTATION_TYPE_ID INTO v_type FROM CRM_QUOTATION_TYPE WHERE TYPE_CODE = 'WAREHOUSE_3PL';
+  SELECT COUNT(*) INTO v_cnt FROM CRM_QUOTE_TEMPLATE WHERE QUOTATION_TYPE_ID = v_type AND TEMPLATE_SCOPE = 'STANDARD';
+  IF v_cnt > 0 THEN
+    DBMS_OUTPUT.PUT_LINE('skip: there is a standard warehousing template already');
+    RETURN;
+  END IF;
+
+  INSERT INTO CRM_QUOTE_TEMPLATE (TEMPLATE_NAME, DESCRIPTION, TEMPLATE_SCOPE, QUOTATION_TYPE_ID, DIRECTION, SERVICE_SCOPE, TERM_MONTHS, CREATED_BY_ID)
+  VALUES ('Warehousing, 12 months', 'Pallet storage and handling, with a one-off setup fee.', 'STANDARD', v_type, 'DOMESTIC', 'WAREHOUSE', 12, 0)
+  RETURNING QUOTE_TEMPLATE_ID INTO v_tpl;
+  INSERT INTO CRM_TEMPLATE_LEG (QUOTE_TEMPLATE_ID, SEQ_NO, SERVICE_TYPE_ID, CREATED_BY_ID)
+  VALUES (v_tpl, 1, (SELECT SERVICE_TYPE_ID FROM CRM_SERVICE_TYPE WHERE SERVICE_CODE = 'WAREHOUSE'), 0)
+  RETURNING TEMPLATE_LEG_ID INTO v_leg;
+  charge('STOR', 'Storage', 'PER_PALLET', 'MONTH');
+  charge('HDL', 'Receiving', 'PER_PALLET', NULL);
+  charge('HDL', 'Pick and pack', 'PER_ORDER', NULL);
+  charge('ADMIN', 'System fee', 'LUMPSUM', 'MONTH');
+  charge('ADMIN', 'Setup', 'LUMPSUM', 'ONCE');
+END;
+/

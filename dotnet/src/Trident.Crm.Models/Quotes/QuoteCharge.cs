@@ -16,6 +16,7 @@ public partial class QuoteCharge : AuditedEntity
     [MaxLength(20), AllowedValues("ORIGIN", "DESTINATION")] public string? ChargeSide { get; set; }
     [MaxLength(300)] public string? Description { get; set; }
     [Required, MaxLength(30), AllowedValues("PER_SHIPMENT", "PER_CONTAINER", "PER_KG", "PER_CHARGEABLE_KG", "PER_CBM", "PER_WM", "PER_BL", "PER_AWB", "PER_TRUCK", "PER_HS_LINE", "PER_BOE", "PER_PALLET", "PER_ORDER", "PER_PIECE", "PER_CARTON", "PER_SQM", "PER_HOUR", "PER_DROP", "PER_DAY", "PCT_OF_VALUE", "PCT_OF_FREIGHT", "LUMPSUM")] public string Basis { get; set; } = "";
+    [MaxLength(10), AllowedValues(null, "DAY", "WEEK", "MONTH", "ONCE")] public string? RatePeriod { get; set; }
     public long? EquipmentTypeId { get; set; }
     public decimal Quantity { get; set; }
     public decimal? BuyRate { get; set; }

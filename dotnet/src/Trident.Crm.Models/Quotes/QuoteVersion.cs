@@ -21,6 +21,7 @@ public partial class QuoteVersion : AuditedEntity
     [Required, MaxLength(20), AllowedValues("QUOTE_DATE", "CARGO_READY", "VESSEL_SAILING")] public string ValidityBasis { get; set; } = "QUOTE_DATE";
     public DateTime? CargoReadyDate { get; set; }
     public int? PaymentTermsDays { get; set; }
+    [Range(1, 240)] public int? TermMonths { get; set; }
     public long? ShipperId { get; set; }
     public long? ConsigneeId { get; set; }
     public long? NotifyPartyId { get; set; }
@@ -33,6 +34,8 @@ public partial class QuoteVersion : AuditedEntity
     [ReadOnlyColumn] public decimal? MarginPct { get; set; }
     [ReadOnlyColumn] public decimal? TotalSellQuoteCcy { get; set; }
     [ReadOnlyColumn] public decimal? TotalTaxQuoteCcy { get; set; }
+    [ReadOnlyColumn] public decimal? MonthlySellQuoteCcy { get; set; }
+    [ReadOnlyColumn] public decimal? OneOffSellQuoteCcy { get; set; }
     [ReadOnlyColumn] public long? SelectedOptionId { get; set; }
     [ReadOnlyColumn, Required, MaxLength(20), AllowedValues("DRAFT", "PENDING_APPROVAL", "RELEASED", "SENT", "COUNTERED", "SUPERSEDED", "ACCEPTED", "DECLINED", "EXPIRED", "WITHDRAWN")] public string VersionStatus { get; set; } = "DRAFT";
     [ReadOnlyColumn, Required, MaxLength(20), AllowedValues("NOT_SUBMITTED", "PENDING", "APPROVED", "REJECTED", "RETURNED", "NOT_REQUIRED")] public string ApprovalStatus { get; set; } = "NOT_SUBMITTED";

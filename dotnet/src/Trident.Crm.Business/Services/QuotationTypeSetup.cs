@@ -35,20 +35,31 @@ public sealed record QuotationTypeSetup(QuotationType Type, IReadOnlyList<Quotat
     /// <summary>The unit this type usually charges the code by; null = the usual unit of the code or service.</summary>
     public string? BasisFor(long chargeCodeId) => Charges.FirstOrDefault(c => c.ChargeCodeId == chargeCodeId)?.DefaultBasis;
 
+    /// <summary>Freight is priced per job, so only the other types have rates per day, week or month.</summary>
+    public string? PeriodFor(string? ratePeriod) => Type.IsFreight ? null : ratePeriod;
+
     /// <summary>Only freight has a direction to choose; every other type is work within the country.</summary>
     public string DirectionFor(string direction) => Type.IsFreight ? direction : Domestic;
 
-    /// <summary>Clears what only a freight quotation has: Incoterm, shipper, consignee and notify party.</summary>
+    /// <summary>Clears what the type does not have: a contract term on freight; Incoterm, shipper, consignee and notify party on the rest.</summary>
     public void Clean(QuoteVersion v)
     {
-        if (Type.IsFreight) return;
+        if (Type.IsFreight)
+        {
+            v.TermMonths = null;
+            return;
+        }
         v.IncotermId = v.ShipperId = v.ConsigneeId = v.NotifyPartyId = null;
         v.IncotermPlace = null;
     }
 
     public void Clean(QuoteTemplate t)
     {
-        if (Type.IsFreight) return;
+        if (Type.IsFreight)
+        {
+            t.TermMonths = null;
+            return;
+        }
         t.Direction = Domestic;
         t.IncotermId = null;
         t.IncotermPlace = null;

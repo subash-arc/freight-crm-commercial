@@ -57,5 +57,21 @@ BEGIN
     term('VAL-LOCAL', 'VALIDITY', 'Rates are valid until the date shown and subject to vehicle availability at the time of booking.');
     term('EXC-LOCAL', 'EXCLUSION', 'Waiting time, tolls, gate passes, parking and permits are excluded unless shown, and billed at actuals.');
   END IF;
+
+  add_type('WAREHOUSE_3PL', 'Warehousing (3PL)', 'Storage and handling of the customer''s goods, priced per month over a contract term.', 0, 30);
+  IF v_new THEN
+    service('WAREHOUSE', 'Warehousing', 10);
+    service('ROAD_FTL', 'Delivery, full vehicle', 20);
+    service('ROAD_LTL', 'Delivery, shared vehicle', 30);
+    service('INSURANCE', 'Goods insurance', 40);
+    charge('STOR', 'Storage', 'PER_PALLET', 10);
+    charge('HDL', 'Handling (receiving, picking, packing)', 'PER_PALLET', 20);
+    charge('FRT', 'Delivery', NULL, 30);
+    charge('ADMIN', 'Setup and system fees', 'LUMPSUM', 40);
+    charge('INS', 'Goods insurance', NULL, 50);
+    term('VAL-3PL', 'VALIDITY', 'Rates are valid until the date shown and subject to warehouse space being available when the contract is signed.');
+    term('CON-3PL', 'CONDITION', 'Monthly amounts are estimates based on the quantities shown. Invoices follow the actual quantities, and the minimum monthly bill applies where one is agreed.');
+    term('EXC-3PL', 'EXCLUSION', 'Insurance of the goods, special packing material and work outside operating hours are excluded unless shown.');
+  END IF;
 END;
 /

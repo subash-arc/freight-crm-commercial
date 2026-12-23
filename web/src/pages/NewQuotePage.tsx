@@ -45,6 +45,7 @@ export default function NewQuotePage() {
       quoteType: t.quoteType ?? req.quoteType, direction: t.direction ?? req.direction,
       quoteCurrencyId: t.quoteCurrencyId ?? req.quoteCurrencyId,
       incotermId: t.incotermId ?? req.incotermId, incotermPlace: t.incotermPlace ?? req.incotermPlace,
+      termMonths: t.termMonths ?? req.termMonths,
     })
   }
   // opened with "Use" on the Templates screen
@@ -120,6 +121,9 @@ export default function NewQuotePage() {
           {setup.isFreight && <label><span>Named place</span><input value={req.incotermPlace ?? ''} onChange={e => set({ incotermPlace: e.target.value })} /></label>}
           <label><span>Customer reference</span><input value={req.customerRef ?? ''} onChange={e => set({ customerRef: e.target.value })} /></label>
           <label><span>{setup.isFreight ? 'Cargo ready' : 'Start date'}</span><input type="date" value={req.cargoReadyDate ?? ''} onChange={e => set({ cargoReadyDate: e.target.value || null })} /></label>
+          {!setup.isFreight && <label><span>Contract term (months)</span>
+            <input type="number" min={1} max={240} step={1} placeholder="Empty for a single job" value={req.termMonths ?? ''}
+              onChange={e => set({ termMonths: e.target.value ? Number(e.target.value) : null })} /></label>}
           <label><span>Channel</span>
             <select value={req.enquiryChannel ?? ''} onChange={e => set({ enquiryChannel: e.target.value || undefined })}>
               <option value="">—</option><option>EMAIL</option><option>PHONE</option><option>PORTAL</option><option value="WALK_IN">WALK IN</option></select></label>
