@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Trident.Crm.Business.Common;
 using Trident.Crm.Business.Pricing;
+using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Common;
 using Trident.Crm.Models.MasterData;
@@ -14,7 +15,7 @@ namespace Trident.Crm.Business.Services;
 /// charges, terms). The database refuses changes to anything but a DRAFT; this service adds the checks that need
 /// context: the row belongs to the version in the URL, and charge defaults come from the charge-code master.
 /// </summary>
-public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor currentUser, ReferenceData refData)
+public sealed class QuoteEditService(IServiceProvider sp, QuoteAccess access, ReferenceData refData)
 {
     private readonly Dictionary<long, QuotationTypeSetup> _typeOfVersion = new();
 
@@ -39,7 +40,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
     /// <summary>Edit the version's own fields. Identity fields (quote, number, parent) cannot be changed.</summary>
     public async Task<QuoteVersion> SaveVersionAsync(QuoteVersion v, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, header) = await access.RequireForVersionAsync(v.QuoteVersionId ?? 0, AppFunctions.Quote, PermissionAction.Edit, ct);
         var repo = sp.GetRequiredService<ICrudRepository<QuoteVersion>>();
         var current = await repo.GetAsync(v.QuoteVersionId ?? 0, ct) ?? throw new NotFoundException("Quote version not found.");
         v.QuoteHeaderId = current.QuoteHeaderId;
@@ -49,25 +50,37 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         v.FxSnapshotId = current.FxSnapshotId; // changed only by refresh-fx
         (await QuotationTypeOfAsync(current.QuoteVersionId!.Value, ct)).Clean(v);
         if (v.ValidTo < v.ValidFrom) throw new BusinessRuleException("Valid to must be on or after valid from.");
-        return await repo.SaveAsync(v, user.UserId, ct);
+        var saved = await repo.SaveAsync(v, user.UserId, ct);
+        if (!user.Can(AppFunctions.QuoteCost, PermissionAction.View, header.LegalEntityId)) QuotePermissions.HideCost(saved);
+        return saved;
     }
 
     public async Task<T> SaveAsync<T>(long versionId, T part, CancellationToken ct = default) where T : AuditedEntity, new()
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, header) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         var prop = typeof(T).GetProperty("QuoteVersionId", BindingFlags.Public | BindingFlags.Instance)
                    ?? throw new InvalidOperationException($"{typeof(T).Name} is not part of a quote version.");
         var given = (long?)Convert.ToInt64(prop.GetValue(part) ?? 0L);
         if (given != 0 && given != versionId) throw new BusinessRuleException("The record belongs to another quote version.");
         prop.SetValue(part, versionId);
 
+        var repo = sp.GetRequiredService<ICrudRepository<T>>();
+        T? stored = null;
+        if (EntityMap.For<T>().Key.Property.GetValue(part) is long id)
+        {
+            stored = await repo.GetAsync(id, ct) ?? throw new NotFoundException("Record not found.");
+            if (Convert.ToInt64(prop.GetValue(stored)) != versionId) throw new BusinessRuleException("The record belongs to another quote version.");
+        }
+        var seesCost = user.Can(AppFunctions.QuoteCost, PermissionAction.View, header.LegalEntityId);
+        QuotePermissions.ProtectCost(part, stored, seesCost, user.Can(AppFunctions.QuoteCost, PermissionAction.Edit, header.LegalEntityId));
+
         if (part is QuoteCharge charge) await ApplyChargeDefaultsAsync(charge, ct);
         if (part is QuoteLeg changed) await CheckServiceOfferedAsync(changed, ct);
 
-        var repo = sp.GetRequiredService<ICrudRepository<T>>();
         var isNewLeg = part is QuoteLeg { QuoteLegId: null };
         var saved = await repo.SaveAsync(part, user.UserId, ct);
         if (isNewLeg && saved is QuoteLeg leg) await CreateLegDetailAsync(leg, user.UserId, ct);
+        if (!seesCost) QuotePermissions.HideCost(saved);
         return saved;
     }
 
@@ -121,7 +134,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
 
     public async Task DeleteAsync<T>(long versionId, long id, int rowVersion, CancellationToken ct = default) where T : AuditedEntity, new()
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         var repo = sp.GetRequiredService<ICrudRepository<T>>();
         var existing = await repo.GetAsync(id, ct) ?? throw new NotFoundException("Record not found.");
         var owner = Convert.ToInt64(typeof(T).GetProperty("QuoteVersionId")!.GetValue(existing));

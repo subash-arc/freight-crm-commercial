@@ -38,6 +38,12 @@ Production uses JWT bearer tokens (`Auth:Authority`, `Auth:Audience`); the token
 `CRM_APP_USER.LOGIN_NAME`. In Development you can instead send `X-Dev-User: <login>` (seeded logins: `admin`,
 `gm.dxb`, `hod.dxb`, `sup.dxb`, `clerk.dxb`). The React app has a user switcher that sets this header.
 
+## Permissions
+
+`CurrentUser.Can(function, action, legalEntityId)` answers from `CRM_ROLE_PERMISSION`, read once per request. Services call `user.Require(...)`, or
+`QuoteAccess` for anything on a quote, which also checks whose quote it is. The screens hide what is not allowed, but the API decides.
+The line-manager approval goes to the first person up the line whose role may approve.
+
 ## Main endpoints
 
 | Area | Routes |
@@ -49,6 +55,7 @@ Production uses JWT bearer tokens (`Auth:Authority`, `Auth:Audience`); the token
 | Approvals | `GET /api/approvals/inbox`, `POST /api/approvals/{id}/decision` |
 | Rates | `POST /api/rates/batches/upload` (Excel), `GET /api/rates/upload-columns`, `POST /api/rates/batches/{id}/publish`, `POST /api/rates/search` |
 | Master data | `GET /api/entities` (list), `GET/POST /api/entities/{table}`, `GET/DELETE /api/entities/{table}/{id}`, e.g. `/api/entities/charge-code` |
+| Permissions | `GET/PUT /api/permissions` (administrators) |
 | Me | `GET /api/me`, `GET /api/calc/chargeable` |
 
 ## Webhooks

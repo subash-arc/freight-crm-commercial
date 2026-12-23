@@ -11,6 +11,8 @@ import ApprovalsPage from './pages/ApprovalsPage'
 import RatesPage from './pages/RatesPage'
 import MasterDataPage from './pages/MasterDataPage'
 import EntityPage from './pages/EntityPage'
+import PermissionsPage from './pages/PermissionsPage'
+import { useCan, useTableRights } from './meta/permissions'
 
 const DEV_USERS = ['clerk.dxb', 'sup.dxb', 'hod.dxb', 'gm.dxb', 'admin']
 
@@ -18,16 +20,18 @@ export default function App() {
   const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: quotesApi.inbox, refetchInterval: 60_000 })
+  const can = useCan()
+  const tables = useTableRights()
 
   return (
     <div className="shell">
       <aside className="nav">
         <div className="brand">Freight CRM<small>Commercial</small></div>
-        <NavLink to="/quotes">Quotes</NavLink>
-        <NavLink to="/templates">Templates</NavLink>
-        <NavLink to="/approvals">Approvals {inbox.data?.length ? <span className="count">{inbox.data.length}</span> : null}</NavLink>
-        <NavLink to="/rates">Buy rates</NavLink>
-        <NavLink to="/data">Master data</NavLink>
+        {can('QUOTE', 'view') && <NavLink to="/quotes">Quotes</NavLink>}
+        {can('TEMPLATE', 'view') && <NavLink to="/templates">Templates</NavLink>}
+        {can('QUOTE_APPROVAL', 'approve') && <NavLink to="/approvals">Approvals {inbox.data?.length ? <span className="count">{inbox.data.length}</span> : null}</NavLink>}
+        {can('SUPPLIER_RATE', 'view') && <NavLink to="/rates">Buy rates</NavLink>}
+        {tables.any && <NavLink to="/data">Master data</NavLink>}
         <div className="spacer" />
         {!auth.token && (
           <label className="dev-user" title="Development sign-in (X-Dev-User header)">
@@ -51,6 +55,7 @@ export default function App() {
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/rates" element={<RatesPage />} />
           <Route path="/data" element={<MasterDataPage />} />
+          <Route path="/data/permissions" element={<PermissionsPage />} />
           <Route path="/data/:route" element={<EntityPage />} />
         </Routes>
       </main>

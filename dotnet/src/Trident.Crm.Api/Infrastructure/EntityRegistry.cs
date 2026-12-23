@@ -10,19 +10,40 @@ namespace Trident.Crm.Api.Infrastructure;
 /// </summary>
 public static class EntityRegistry
 {
-    private static readonly Dictionary<string, EntityWriteAccess> AccessByArea = new()
+    /// <summary>Permission function per area (model namespace); null = administrators only. Areas not listed are not reachable.</summary>
+    private static readonly Dictionary<string, string?> FunctionByArea = new()
     {
-        ["MasterData"] = EntityWriteAccess.Admin,
-        ["Security"] = EntityWriteAccess.Admin,
-        ["Integration"] = EntityWriteAccess.Admin,
-        ["Parties"] = EntityWriteAccess.AnyUser,
-        ["Rates"] = EntityWriteAccess.Supervisor
+        ["MasterData"] = AppFunctions.MasterData,
+        ["Security"] = null,
+        ["Integration"] = null,
+        ["Parties"] = AppFunctions.Party,
+        ["Rates"] = AppFunctions.Contract
     };
 
+    // tables that follow another function than the rest of their area
+    private static readonly Dictionary<string, string?> FunctionByTable = new()
+    {
+        ["ROLE"] = null,
+        ["MARGIN_POLICY"] = AppFunctions.MarginRule,
+        ["APPROVAL_RULE"] = AppFunctions.MarginRule,
+        ["LEAD"] = AppFunctions.Lead,
+        ["OPPORTUNITY"] = AppFunctions.Lead,
+        ["ACTIVITY"] = AppFunctions.Lead,
+        ["RATE_IMPORT_BATCH"] = AppFunctions.SupplierRate,
+        ["RATE_IMPORT_ROW"] = AppFunctions.SupplierRate
+    };
+
+    // tables that need the permission to read as well: prices, leads, and webhook secrets and payloads
+    private static readonly HashSet<string> GuardedReads =
+        ["CONTRACT", "CONTRACT_RATE", "VENDOR_RFQ", "VENDOR_RFQ_REPLY", "RATE_IMPORT_BATCH", "RATE_IMPORT_ROW", "LEAD", "OPPORTUNITY", "ACTIVITY",
+         "WEBHOOK_SUBSCRIPTION", "WEBHOOK_EVENT", "WEBHOOK_DELIVERY", "INBOUND_MESSAGE"];
+
     // read-only through this API (written by services or procedures)
-    private static readonly HashSet<string> ReadOnly = ["WEBHOOK_EVENT", "WEBHOOK_DELIVERY", "INBOUND_MESSAGE", "RATE_IMPORT_BATCH", "RATE_IMPORT_ROW"];
-    // admin-only reads (secrets)
-    public static readonly HashSet<string> AdminRead = ["WEBHOOK_SUBSCRIPTION"];
+    private static readonly HashSet<string> ReadOnly =
+        ["WEBHOOK_EVENT", "WEBHOOK_DELIVERY", "INBOUND_MESSAGE", "RATE_IMPORT_BATCH", "RATE_IMPORT_ROW"];
+
+    // the permission table has its own API
+    private static readonly HashSet<string> Excluded = ["APP_FUNCTION", "ROLE_PERMISSION"];
 
     public static readonly IReadOnlyDictionary<string, EntityRegistration> All = Build();
 
@@ -37,9 +58,12 @@ public static class EntityRegistry
         foreach (var t in types)
         {
             var area = t.Namespace!.Split('.').Last();
-            if (!AccessByArea.TryGetValue(area, out var access)) continue; // Quotes
-            var route = t.GetCustomAttribute<CrmTableAttribute>()!.Name.ToLowerInvariant().Replace('_', '-');
-            result[route] = new EntityRegistration(route, t, access);
+            if (!FunctionByArea.TryGetValue(area, out var function)) continue; // Quotes
+            var name = t.GetCustomAttribute<CrmTableAttribute>()!.Name;
+            if (Excluded.Contains(name)) continue;
+            if (FunctionByTable.TryGetValue(name, out var own)) function = own;
+            var route = name.ToLowerInvariant().Replace('_', '-');
+            result[route] = new EntityRegistration(route, t, function, GuardedReads.Contains(name));
         }
         return result;
     }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { quotesApi, type VersionBundle, type VersionPart } from '../api/endpoints'
+import { quotesApi, type QuoteRights, type VersionBundle, type VersionPart } from '../api/endpoints'
 import type { QuoteLeg, ServiceType } from '../api/types'
 import { metaOf, type EntityMeta } from '../meta/meta'
+import { useCan } from '../meta/permissions'
 import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
 import { DETAIL, LEG_FIELDS, hasEquipment } from '../meta/legFields'
 import SaveAsTemplate from './SaveAsTemplate'
@@ -17,10 +18,13 @@ type Row = Record<string, unknown>
 
 const VERSION_FIELDS = ['quoteCurrencyId', 'incotermId', 'incotermPlace', 'validFrom', 'validTo', 'validityBasis',
   'cargoReadyDate', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'remarks']
+const COST_COLS = ['buyRate', 'buyCurrencyId', 'vendorId', 'buySource']
 const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
 
-export default function VersionEditor({ versionId, quotationTypeId, onChanged }: { versionId: number; quotationTypeId: number; onChanged: () => void }) {
+export default function VersionEditor({ versionId, quotationTypeId, rights, onChanged }: {
+  versionId: number; quotationTypeId: number; rights: QuoteRights; onChanged: () => void
+}) {
   const qc = useQueryClient()
   const key = ['version', versionId]
   const q = useQuery({ queryKey: key, queryFn: () => quotesApi.version(versionId) })
@@ -29,6 +33,7 @@ export default function VersionEditor({ versionId, quotationTypeId, onChanged }:
   const setup = types.of(quotationTypeId)
   const currencies = useLookupMap('currency')
   const [error, setError] = useState<unknown>(null)
+  const can = useCan()
   const [savingTemplate, setSavingTemplate] = useState(false)
   const refresh = (b?: VersionBundle) => { if (b) qc.setQueryData(key, b); else qc.invalidateQueries({ queryKey: key }); onChanged() }
 
@@ -48,7 +53,8 @@ export default function VersionEditor({ versionId, quotationTypeId, onChanged }:
   if (q.error || types.error || !q.data) return <ErrorBox error={q.error ?? types.error} />
   const b = q.data
   const v = b.version
-  const editable = v.versionStatus === 'DRAFT'
+  const editable = v.versionStatus === 'DRAFT' && rights.edit
+  const withCustomer = v.versionStatus === 'SENT' || v.versionStatus === 'COUNTERED'
   const svc = new Map((services.data ?? []).map(s => [s.serviceTypeId!, s]))
   const ccy = currencies.get(v.quoteCurrencyId) ?? ''
 
@@ -58,26 +64,28 @@ export default function VersionEditor({ versionId, quotationTypeId, onChanged }:
         <div className="row gap"><b>v{v.versionNo}</b><Badge value={v.versionStatus} /><Badge value={v.approvalStatus} />
           {v.revisionReason && <span className="muted">· {v.revisionReason}</span>}</div>
         <div className="row gap wrap">
-          {b.legs.length > 0 && !savingTemplate && <button className="btn" onClick={() => setSavingTemplate(true)}>Save as template</button>}
+          {b.legs.length > 0 && !savingTemplate && can('TEMPLATE', 'create') && <button className="btn" onClick={() => setSavingTemplate(true)}>Save as template</button>}
           {editable && <>
             <button className="btn" onClick={() => act.mutate(() => quotesApi.recalculate(versionId))}>Recalculate</button>
             <button className="btn" onClick={() => act.mutate(() => quotesApi.refreshFx(versionId))}>Refresh FX</button>
             <button className="btn primary" onClick={() => act.mutate(() => quotesApi.submit(versionId))}>Submit for approval</button>
           </>}
-          {(v.versionStatus === 'PENDING_APPROVAL' || v.versionStatus === 'RELEASED') &&
+          {rights.edit && (v.versionStatus === 'PENDING_APPROVAL' || v.versionStatus === 'RELEASED') &&
             <button className="btn" onClick={() => act.mutate(() => quotesApi.reopen(versionId))}>Reopen to edit</button>}
-          {v.versionStatus === 'RELEASED' &&
+          {rights.send && v.versionStatus === 'RELEASED' &&
             <button className="btn primary" onClick={() => { const to = prompt('Send to (email)'); if (to) act.mutate(() => quotesApi.send(versionId, to)) }}>Mark as sent</button>}
-          {(v.versionStatus === 'SENT' || v.versionStatus === 'COUNTERED') && <>
+          {withCustomer && rights.answer && <>
             <button className="btn primary" onClick={() => {
               const opt = b.options.length > 1 ? prompt(`Accepted option (${b.options.map(o => o.optionCode).join('/')})`) : b.options[0]?.optionCode
               const o = b.options.find(x => x.optionCode === opt)
               if (o) act.mutate(() => quotesApi.respond(versionId, { response: 'ACCEPTED', quoteOptionId: o.quoteOptionId, acceptanceChannel: 'EMAIL', customerPoRef: prompt('Customer PO / reference') ?? undefined }))
             }}>Customer accepted</button>
             <button className="btn" onClick={() => { const r = prompt('What did the customer ask for?'); if (r) act.mutate(() => quotesApi.respond(versionId, { response: 'COUNTERED', remarks: r })) }}>Countered</button>
-            <button className="btn" onClick={() => { const r = prompt('Reason for revision'); if (r) act.mutate(() => quotesApi.revise(versionId, r)) }}>Revise</button>
-            <button className="btn danger" onClick={() => { const r = prompt('Lost reason: PRICE, TRANSIT_TIME, SERVICE, NO_RESPONSE, COMPETITOR, OTHER', 'PRICE'); if (r) act.mutate(() => quotesApi.respond(versionId, { response: 'DECLINED', lostReason: r })) }}>Declined</button>
           </>}
+          {withCustomer && rights.edit &&
+            <button className="btn" onClick={() => { const r = prompt('Reason for revision'); if (r) act.mutate(() => quotesApi.revise(versionId, r)) }}>Revise</button>}
+          {withCustomer && rights.answer &&
+            <button className="btn danger" onClick={() => { const r = prompt('Lost reason: PRICE, TRANSIT_TIME, SERVICE, NO_RESPONSE, COMPETITOR, OTHER', 'PRICE'); if (r) act.mutate(() => quotesApi.respond(versionId, { response: 'DECLINED', lostReason: r })) }}>Declined</button>}
         </div>
       </div>
       <ErrorBox error={error} />
@@ -86,8 +94,8 @@ export default function VersionEditor({ versionId, quotationTypeId, onChanged }:
       <div className="totals">
         <div><span>Sell</span><b>{fmt.money(v.totalSellQuoteCcy, ccy)}</b></div>
         <div><span>Sell (base)</span><b>{fmt.money(v.totalSellBase)}</b></div>
-        <div><span>Buy (base)</span><b>{fmt.money(v.totalBuyBase)}</b></div>
-        <div><span>Margin</span><b>{fmt.money(v.marginBase)} · {fmt.pct(v.marginPct)}</b></div>
+        {rights.seeCost && <div><span>Buy (base)</span><b>{fmt.money(v.totalBuyBase)}</b></div>}
+        {rights.seeCost && <div><span>Margin</span><b>{fmt.money(v.marginBase)} · {fmt.pct(v.marginPct)}</b></div>}
         {setup.isFreight && <div><span>Duties / pass-through</span><b>{fmt.money(v.totalPassThroughBase)}</b></div>}
         <div><span>VAT</span><b>{fmt.money(v.totalTaxQuoteCcy, ccy)}</b></div>
       </div>
@@ -103,9 +111,9 @@ export default function VersionEditor({ versionId, quotationTypeId, onChanged }:
 
       {b.options.map(opt => (
         <Section key={opt.quoteOptionId} title={`Option ${opt.optionCode}${opt.optionLabel ? ' · ' + opt.optionLabel : ''}`}
-          actions={<span className="muted">Sell {fmt.money(opt.totalSellBase)} · margin {fmt.pct(opt.marginPct)}</span>}>
+          actions={<span className="muted">Sell {fmt.money(opt.totalSellBase)}{rights.seeCost && <> · margin {fmt.pct(opt.marginPct)}</>}</span>}>
           {b.legs.filter(l => l.quoteOptionId === opt.quoteOptionId).map(leg => (
-            <LegCard key={leg.quoteLegId} leg={leg} bundle={b} service={svc.get(leg.serviceTypeId)} setup={setup} editable={editable}
+            <LegCard key={leg.quoteLegId} leg={leg} bundle={b} service={svc.get(leg.serviceTypeId)} setup={setup} editable={editable} rights={rights}
               savePart={savePart} delPart={delPart} />
           ))}
           {editable && <AddLeg bundle={b} optionId={opt.quoteOptionId!} setup={setup} onAdd={savePart('legs')} />}
@@ -139,8 +147,8 @@ function VersionFields({ bundle, setup, editable, onSave }: { bundle: VersionBun
   )
 }
 
-function LegCard({ leg, bundle, service, setup, editable, savePart, delPart }: {
-  leg: QuoteLeg; bundle: VersionBundle; service?: ServiceType; setup: TypeSetup; editable: boolean
+function LegCard({ leg, bundle, service, setup, editable, rights, savePart, delPart }: {
+  leg: QuoteLeg; bundle: VersionBundle; service?: ServiceType; setup: TypeSetup; editable: boolean; rights: QuoteRights
   savePart: (p: VersionPart) => (r: Row) => Promise<void>; delPart: (p: VersionPart, k: string) => (r: Row) => Promise<void>
 }) {
   const [draft, setDraft] = useState<Row>(leg as unknown as Row)
@@ -159,7 +167,7 @@ function LegCard({ leg, bundle, service, setup, editable, savePart, delPart }: {
         <b>{leg.seqNo}. {setup.serviceName(leg.serviceTypeId)}</b>
         {parent && <span className="muted">serves {setup.isFreight ? 'leg ' : ''}{parent.seqNo}</span>}
         {leg.chargeableQty != null && <span className="pill">{leg.chargeableQty} {leg.chargeableUom?.toLowerCase()}</span>}
-        <span className="muted">buy {fmt.money(leg.legBuyBase)} · sell {fmt.money(leg.legSellBase)}</span>
+        <span className="muted">{rights.seeCost && <>buy {fmt.money(leg.legBuyBase)} · </>}sell {fmt.money(leg.legSellBase)}</span>
         {editable && <span className="row gap push">
           <button className="btn small" onClick={() => savePart('legs')(draft)}>{setup.isFreight ? 'Save leg' : 'Save service'}</button>
           <button className="btn small danger" onClick={() => delPart('legs', 'quoteLegId')(leg as unknown as Row)}>Remove</button>
@@ -187,8 +195,8 @@ function LegCard({ leg, bundle, service, setup, editable, savePart, delPart }: {
         </>
       )}
       <h4>Charges</h4>
-      <EditableTable meta={setup.words('quoteCharge')} rows={charges as unknown as Row[]} editable={editable} columns={setup.fields(CHARGE_COLS)}
-        readOnlyColumns={['sellAmount', 'marginBase', 'taxCodeId']}
+      <EditableTable meta={setup.words('quoteCharge')} rows={charges as unknown as Row[]} editable={editable} columns={setup.fields(CHARGE_COLS).filter(c => rights.seeCost || !COST_COLS.includes(c))}
+        readOnlyColumns={['sellAmount', ...(rights.seeCost ? ['marginBase'] : []), 'taxCodeId']} lockedColumns={rights.editCost ? [] : COST_COLS}
         cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => (
           <UomSelect freight={setup.isFreight} basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />) }}
         newRow={() => ({ quoteLegId: leg.quoteLegId, seqNo: charges.length + 1, quantity: 1, sellCurrencyId: sellCcy, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}

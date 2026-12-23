@@ -31,7 +31,7 @@ public sealed class QuoteSearchRow
     public decimal? MarginPct { get; set; }
 }
 
-public sealed class QuoteSearchFilter
+public sealed record QuoteSearchFilter
 {
     public long? LegalEntityId { get; set; }
     public long? CustomerId { get; set; }
@@ -63,8 +63,12 @@ public sealed class QuoteVersionBundle
     public List<QuoteApproval> Approvals { get; set; } = [];
 }
 
+/// <summary>What the signed-in user may do with this quote.</summary>
+public sealed record QuoteRights(bool Edit, bool Send, bool Answer, bool Close, bool Handover, bool SeeCost, bool EditCost);
+
 public sealed class QuoteDetail
 {
+    public QuoteRights? Rights { get; set; }
     public QuoteHeader Header { get; set; } = new();
     public List<QuoteVersion> Versions { get; set; } = [];
     public List<QuoteStatusHistory> History { get; set; } = [];

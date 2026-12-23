@@ -34,6 +34,28 @@ CREATE OR REPLACE PACKAGE CRM_SECURITY_PKG AS
   PROCEDURE LIST_USER_ROLE(p_app_user_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
   PROCEDURE DELETE_USER_ROLE(p_user_role_id IN NUMBER, p_row_version IN NUMBER, p_user_id IN NUMBER);
 
+  -- CRM_APP_FUNCTION (rows come with each release; there is no save)
+  PROCEDURE LIST_APP_FUNCTION(p_cur OUT SYS_REFCURSOR);
+
+  -- CRM_ROLE_PERMISSION. SAVE also keeps CAN_APPROVE and CAN_SEE_BUY_RATES on CRM_ROLE in step.
+  PROCEDURE SAVE_ROLE_PERMISSION(
+    p_role_permission_id IN OUT CRM_ROLE_PERMISSION.ROLE_PERMISSION_ID%TYPE,
+    p_row_version IN OUT CRM_ROLE_PERMISSION.ROW_VERSION%TYPE,
+    p_role_id IN CRM_ROLE_PERMISSION.ROLE_ID%TYPE,
+    p_app_function_id IN CRM_ROLE_PERMISSION.APP_FUNCTION_ID%TYPE,
+    p_can_view IN CRM_ROLE_PERMISSION.CAN_VIEW%TYPE,
+    p_can_create IN CRM_ROLE_PERMISSION.CAN_CREATE%TYPE,
+    p_can_edit IN CRM_ROLE_PERMISSION.CAN_EDIT%TYPE,
+    p_can_approve IN CRM_ROLE_PERMISSION.CAN_APPROVE%TYPE,
+    p_user_id IN NUMBER);
+  -- One role, or every role when p_role_id is NULL.
+  PROCEDURE LIST_ROLE_PERMISSION(p_role_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+
+  -- What a login may do today, per function and legal entity, over all its roles.
+  PROCEDURE LIST_LOGIN_PERMISSIONS(p_login_name IN VARCHAR2, p_cur OUT SYS_REFCURSOR);
+  -- Active users whose role lets them approve quotations of the entity today.
+  PROCEDURE LIST_QUOTE_APPROVERS(p_legal_entity_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+
   -- User plus the role codes and ranks they hold today (used to build the API identity).
   PROCEDURE GET_USER_BY_LOGIN(p_login_name IN VARCHAR2, p_user_cur OUT SYS_REFCURSOR, p_roles_cur OUT SYS_REFCURSOR);
 

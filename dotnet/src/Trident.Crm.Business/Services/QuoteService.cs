@@ -10,6 +10,7 @@ using Trident.Crm.Models.Dtos;
 using Trident.Crm.Models.MasterData;
 using Trident.Crm.Models.Parties;
 using Trident.Crm.Models.Quotes;
+using Trident.Crm.Models.Security;
 
 namespace Trident.Crm.Business.Services;
 
@@ -39,6 +40,7 @@ public sealed class QuoteService(
     ICrudRepository<LegCourier> courierLegs,
     ICrudRepository<Party> parties,
     ReferenceData refData,
+    QuoteAccess access,
     FxService fx,
     QuoteTemplateService templates,
     ApprovalEngine approvalEngine,
@@ -49,25 +51,49 @@ public sealed class QuoteService(
 
     // ------------------------------------------------------------------ read
 
-    public Task<List<QuoteSearchRow>> SearchAsync(QuoteSearchFilter filter, CancellationToken ct = default) =>
-        quotes.SearchAsync(filter, ct);
+    private const int MaxSearchRows = 500; // the database returns at most this many per search
+
+    /// <summary>The quotes the user may see: all of an entity, or their own and their team's.</summary>
+    public async Task<List<QuoteSearchRow>> SearchAsync(QuoteSearchFilter filter, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        user.Require(AppFunctions.Quote, PermissionAction.View);
+        var entities = (await refData.AllAsync<LegalEntity>(ct)).Select(e => e.LegalEntityId!.Value)
+            .Where(e => filter.LegalEntityId is null || filter.LegalEntityId == e)
+            .Where(e => user.Can(AppFunctions.Quote, PermissionAction.View, e));
+        var team = await access.TeamAsync(user, ct);
+
+        var rows = new List<QuoteSearchRow>();
+        foreach (var entity in entities)
+        {
+            IEnumerable<long?> owners = user.Can(AppFunctions.QuoteAll, PermissionAction.View, entity) ? [filter.OwnerUserId]
+                : team.Where(id => filter.OwnerUserId is null || filter.OwnerUserId == id).Select(id => (long?)id);
+            foreach (var owner in owners)
+                rows.AddRange(await quotes.SearchAsync(filter with { LegalEntityId = entity, OwnerUserId = owner }, ct));
+        }
+        foreach (var r in rows.Where(r => !user.Can(AppFunctions.QuoteCost, PermissionAction.View, r.LegalEntityId))) r.MarginPct = null;
+        return rows.OrderByDescending(r => r.QuoteHeaderId).Take(MaxSearchRows).ToList();
+    }
 
     public async Task<QuoteDetail> GetDetailAsync(long headerId, CancellationToken ct = default)
     {
-        var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException($"Quote {headerId} was not found.");
+        var (user, header) = await access.RequireAsync(headerId, AppFunctions.Quote, PermissionAction.View, ct);
+        var all = await versions.ListAsync(headerId, ct: ct);
+        if (!user.Can(AppFunctions.QuoteCost, PermissionAction.View, header.LegalEntityId)) all.ForEach(QuotePermissions.HideCost);
         return new QuoteDetail
         {
             Header = header,
-            Versions = await versions.ListAsync(headerId, ct: ct),
+            Rights = QuotePermissions.RightsOn(user, header, await access.TeamAsync(user, ct)),
+            Versions = all,
             History = await history.ListAsync(headerId, ct: ct)
         };
     }
 
     public async Task<QuoteVersionBundle> GetVersionAsync(long versionId, CancellationToken ct = default)
     {
+        var (user, header) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.View, ct);
         var bundle = await quotes.GetVersionBundleAsync(versionId, ct) ?? throw new NotFoundException($"Quote version {versionId} was not found.");
-        var user = await currentUser.GetAsync(ct);
-        if (!user.CanSeeBuyRates) HideBuySide(bundle);
+        if (!user.Can(AppFunctions.QuoteCost, PermissionAction.View, header.LegalEntityId)) QuotePermissions.HideCost(bundle);
         return bundle;
     }
 
@@ -76,6 +102,7 @@ public sealed class QuoteService(
     public async Task<QuoteDetail> CreateAsync(CreateQuoteRequest req, CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
+        user.Require(AppFunctions.Quote, PermissionAction.Create, req.LegalEntityId);
         var entity = (await refData.AllAsync<LegalEntity>(ct)).FirstOrDefault(e => e.LegalEntityId == req.LegalEntityId)
                      ?? throw new BusinessRuleException("Unknown legal entity.");
         var allowed = await AllowedCurrenciesAsync(req.LegalEntityId, ct);
@@ -270,8 +297,7 @@ public sealed class QuoteService(
 
     public async Task<QuoteHeader> SaveHeaderAsync(QuoteHeader header, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
-        var current = await headers.GetAsync(header.QuoteHeaderId ?? 0, ct) ?? throw new NotFoundException("Quote not found.");
+        var (user, current) = await access.RequireAsync(header.QuoteHeaderId ?? 0, AppFunctions.Quote, PermissionAction.Edit, ct);
         if (HeaderStatus.Closed.Contains(current.HeaderStatus) || current.HeaderStatus == HeaderStatus.Won)
             throw new BusinessRuleException($"Quote {current.QuoteNo} is {QuoteLifecycle.Label(current.HeaderStatus)} and can no longer be edited.");
         header.QuoteNo = current.QuoteNo;           // never renumbered
@@ -287,7 +313,7 @@ public sealed class QuoteService(
     /// <summary>Recalculate chargeable quantities, VAT codes, amounts, margins and totals of a draft version.</summary>
     public async Task<QuoteVersionBundle> RecalculateAsync(long versionId, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         await db.InTransactionAsync(() => RecalculateCoreAsync(versionId, user.UserId, ct), ct);
         return await GetVersionAsync(versionId, ct);
     }
@@ -412,7 +438,7 @@ public sealed class QuoteService(
 
     public async Task<QuoteVersionBundle> RefreshFxAsync(long versionId, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var v = await RequireVersionAsync(versionId, ct);
@@ -430,7 +456,7 @@ public sealed class QuoteService(
 
     public async Task<SubmitResult> SubmitAsync(long versionId, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         return await db.InTransactionAsync(async () =>
         {
             var (b, calc) = await RecalculateCoreAsync(versionId, user.UserId, ct);
@@ -470,7 +496,7 @@ public sealed class QuoteService(
                 CreditLimitBase = creditLimitBase,
                 OutstandingBase = outstandingBase,
                 HasManualBuyRate = b.Charges.Any(c => c.BuySource == "MANUAL"),
-                CreatorLineManagerId = user.LineManagerId
+                CreatorLineManagerId = await ApproverAboveAsync(user, header, v, ct)
             };
             var rules = await refData.AllAsync<ApprovalRule>(ct);
             var policies = await master.ListMarginPoliciesInForceAsync(header.LegalEntityId, DateTime.Today, ct);
@@ -509,10 +535,15 @@ public sealed class QuoteService(
         }, ct);
     }
 
+    /// <summary>The line manager who signs off; when that person's role cannot approve, the next one up who can.</summary>
+    private async Task<long?> ApproverAboveAsync(CurrentUser user, QuoteHeader header, QuoteVersion v, CancellationToken ct) =>
+        QuotePermissions.ApproverAbove(user.UserId, await refData.AllAsync<AppUser>(ct),
+            await master.ListQuoteApproversAsync(header.LegalEntityId, ct), new HashSet<long> { header.OwnerUserId, v.CreatedById ?? 0 });
+
     /// <summary>Pull a version back to draft (from pending approval or released) to change it; open approvals are cancelled.</summary>
     public async Task ReopenAsync(long versionId, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var v = await RequireVersionAsync(versionId, ct);
@@ -530,7 +561,7 @@ public sealed class QuoteService(
 
     public async Task SendAsync(long versionId, SendRequest req, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.QuoteSend, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var v = await RequireVersionAsync(versionId, ct);
@@ -555,7 +586,7 @@ public sealed class QuoteService(
 
     public async Task RespondAsync(long versionId, CustomerResponseRequest req, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.QuoteAnswer, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var v = await RequireVersionAsync(versionId, ct);
@@ -612,7 +643,7 @@ public sealed class QuoteService(
     /// <summary>Start a new revision from a sent or countered version. Only one internal version may exist at a time.</summary>
     public async Task<long> ReviseAsync(long versionId, ReviseRequest req, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
         if (string.IsNullOrWhiteSpace(req.Reason)) throw new BusinessRuleException("Give a reason for the revision.");
         return await db.InTransactionAsync(async () =>
         {
@@ -642,7 +673,7 @@ public sealed class QuoteService(
     private async Task CloseAsync(long headerId, string headerStatus, string liveVersionStatus, string? reason, string? remarks,
         string? competitor, string eventType, CancellationToken ct)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireAsync(headerId, AppFunctions.QuoteClose, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException("Quote not found.");
@@ -666,7 +697,7 @@ public sealed class QuoteService(
     /// </summary>
     public async Task HandoverAsync(long headerId, HandoverRequest req, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, _) = await access.RequireAsync(headerId, AppFunctions.QuoteHandover, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException("Quote not found.");
@@ -708,19 +739,4 @@ public sealed class QuoteService(
         await versions.GetAsync(versionId, ct) ?? throw new NotFoundException($"Quote version {versionId} was not found.");
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
-
-    /// <summary>Roles without CAN_SEE_BUY_RATES get sell prices only.</summary>
-    private static void HideBuySide(QuoteVersionBundle b)
-    {
-        foreach (var c in b.Charges)
-        {
-            c.BuyRate = c.BuyAmount = c.BuyAmountBase = c.BuyMinAmount = c.MarginBase = null;
-            c.BuyCurrencyId = c.VendorId = null;
-            c.BuySource = c.BuySourceRef = null;
-        }
-        foreach (var l in b.Legs) l.LegBuyBase = null;
-        foreach (var o in b.Options) { o.TotalBuyBase = o.MarginBase = null; o.MarginPct = null; }
-        b.Version.TotalBuyBase = b.Version.MarginBase = null;
-        b.Version.MarginPct = null;
-    }
 }

@@ -9,8 +9,6 @@ namespace Trident.Crm.Business.Services;
 /// <summary>Template rules that need no database: who may see and change a template, and what a template keeps of a quote.</summary>
 public static class QuoteTemplates
 {
-    private const int SupervisorRank = 2;
-
     // the quantity of these units comes from the shipment, not from the template
     private static readonly HashSet<string> CargoUnits =
         ["PER_KG", "PER_CHARGEABLE_KG", "PER_CBM", "PER_WM", ChargeBasis.PctOfValue, ChargeBasis.PctOfFreight];
@@ -20,12 +18,13 @@ public static class QuoteTemplates
         || (t.TemplateScope == TemplateScope.Standard
             && (t.LegalEntityId is null || t.LegalEntityId == u.LegalEntityId || u.Roles.Any(r => r.LegalEntityId == t.LegalEntityId)));
 
-    /// <summary>Own templates, or as supervisor and above every template of the legal entity.</summary>
-    public static bool CanEdit(QuoteTemplate t, CurrentUser u) => t.OwnerUserId == u.UserId || CanManage(t.LegalEntityId, u);
+    /// <summary>Own templates, or every template of the legal entity for a role that maintains the standard ones.</summary>
+    public static bool CanEdit(QuoteTemplate t, CurrentUser u) =>
+        (t.OwnerUserId == u.UserId && u.Can(AppFunctions.Template, PermissionAction.Edit)) || CanManage(t.LegalEntityId, u);
 
-    /// <summary>Supervisor rank or above in the entity (in any entity for a template shared by all).</summary>
+    /// <summary>May maintain standard templates in the entity (in any entity for a template shared by all).</summary>
     public static bool CanManage(long? legalEntityId, CurrentUser u) =>
-        u.IsAdmin || u.Roles.Any(r => r.RankNo >= SupervisorRank && (legalEntityId is null || r.LegalEntityId == legalEntityId));
+        u.Can(AppFunctions.TemplateStandard, PermissionAction.Edit, legalEntityId);
 
     /// <summary>
     /// Turns a quote version into a template: the selected option's services, containers, charges and the terms.
@@ -141,7 +140,7 @@ public static class QuoteTemplates
         return b;
     }
 
-    /// <summary>Roles without CAN_SEE_BUY_RATES do not get the cost side.</summary>
+    /// <summary>Roles that may not see buy rates do not get the cost side.</summary>
     public static void HideBuySide(TemplateBundle b)
     {
         foreach (var c in b.Legs.SelectMany(l => l.Charges))
