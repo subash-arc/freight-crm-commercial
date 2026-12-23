@@ -173,6 +173,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
             if (before?.ChargeCodeId != c.ChargeCodeId) setup.EnsureOffers(code);
         }
         c.Basis = await CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct) ?? "";
+        QuoteCalculator.EnsureBuyCurrency(c.BuyRate, c.BuyCurrencyId, c.Description ?? code.ChargeName);
         if (string.IsNullOrEmpty(c.Basis)) c.Basis = setup.BasisFor(c.ChargeCodeId) ?? code.DefaultBasis ?? await ServiceBasisAsync(c.QuoteLegId, ct);
 
         // origin and destination charges follow the side chosen on the line; the rest take the code's category
@@ -186,7 +187,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         if (c.BillingBehaviour is BillingBehaviour.AtCost or BillingBehaviour.Disbursement && c.SellRate is null && c.BuyRate is not null)
         {
             c.SellRate = c.BuyRate;              // at cost: sell what we pay
-            c.SellCurrencyId = c.BuyCurrencyId ?? c.SellCurrencyId;
+            c.SellCurrencyId = c.BuyCurrencyId!.Value;
         }
     }
 

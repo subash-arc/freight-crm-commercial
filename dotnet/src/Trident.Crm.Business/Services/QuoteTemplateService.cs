@@ -1,4 +1,5 @@
 using Trident.Crm.Business.Common;
+using Trident.Crm.Business.Pricing;
 using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Common;
@@ -143,6 +144,9 @@ public sealed class QuoteTemplateService(
             if (LegDetails.For(st, 0, 0, t.Direction) is { } scratch) LegDetails.ApplyTemplateJson(scratch, l.Leg.DetailJson);
             if (l.Charges.Any(c => c.ChargeCodeId == 0)) throw new BusinessRuleException($"{st.ServiceName}: choose a charge code on every charge line.");
             if (l.Equipment.Any(e => e.EquipmentTypeId == 0)) throw new BusinessRuleException($"{st.ServiceName}: choose the equipment on every equipment line.");
+            // someone who cannot see costs cannot correct them either; the quote made from the template checks them again
+            if (user.CanSeeBuyRates)
+                foreach (var c in l.Charges) QuoteCalculator.EnsureBuyCurrency(c.BuyRate, c.BuyCurrencyId, c.Description ?? $"{st.ServiceName}, charge line {c.SeqNo}");
             foreach (var c in l.Charges)
             {
                 c.Basis = await edit.CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct);

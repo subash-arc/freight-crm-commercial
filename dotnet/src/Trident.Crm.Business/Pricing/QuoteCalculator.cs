@@ -32,10 +32,11 @@ public static class QuoteCalculator
 
         foreach (var c in b.Charges)
         {
+            EnsureBuyCurrency(c.BuyRate, c.BuyCurrencyId, c.Description ?? $"Charge line {c.SeqNo}");
             c.BuyAmount = c.BuyRate is null ? null : Money.Round(LineAmount(c.Basis, c.Quantity, c.BuyRate.Value, c.BuyMinAmount));
             c.SellAmount = c.SellRate is null ? null : Money.Round(LineAmount(c.Basis, c.Quantity, c.SellRate.Value, c.SellMinAmount));
 
-            c.BuyAmountBase = c.BuyAmount is null || c.BuyCurrencyId is null ? 0m : Money.Round(fx.BuyToBase(c.BuyAmount.Value, c.BuyCurrencyId.Value));
+            c.BuyAmountBase = c.BuyAmount is null ? 0m : Money.Round(fx.BuyToBase(c.BuyAmount.Value, c.BuyCurrencyId!.Value));
             c.SellAmountBase = c.SellAmount is null ? 0m : Money.Round(fx.SellToBase(c.SellAmount.Value, c.SellCurrencyId));
 
             var taxPct = c.TaxCodeId is { } t && taxRatePctById.TryGetValue(t, out var pct) ? pct : 0m;
@@ -98,6 +99,16 @@ public static class QuoteCalculator
     {
         var amount = ChargeBasis.IsPercentage(basis) ? quantity * rate / 100m : quantity * rate;
         return minimum is { } min && amount < min ? min : amount;
+    }
+
+    /// <summary>
+    /// A buy rate without its currency cannot be converted. It is refused rather than counted as no cost, which would
+    /// inflate the margin and let the quote pass approval, or guessed, which could be wrong by the exchange rate.
+    /// </summary>
+    public static void EnsureBuyCurrency(decimal? buyRate, long? buyCurrencyId, string line)
+    {
+        if (buyRate is not null && buyCurrencyId is null)
+            throw new BusinessRuleException($"{line}: choose the buy currency for the buy rate.");
     }
 
     public static bool IsPassThrough(Models.Quotes.QuoteCharge c) => c.IsPassThrough || c.ChargeCategory == "PASS_THROUGH";
