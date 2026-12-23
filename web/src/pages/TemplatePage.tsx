@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi, templatesApi, type TemplateBundle, type TemplateLegBundle } from '../api/endpoints'
 import type { QuoteTemplate, ServiceType, TemplateCharge, TemplateEquipment, TemplateLeg, TemplateTerm } from '../api/types'
-import { metaOf } from '../meta/meta'
+import { metaOf, type EntityMeta } from '../meta/meta'
+import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
 import { DETAIL, LEG_FIELDS, NOT_IN_TEMPLATE, hasEquipment } from '../meta/legFields'
 import { canEdit, canManage } from '../meta/templates'
 import { LocalTable } from '../components/LocalTable'
 import { RecordForm } from '../components/RecordForm'
+import { chargeCell, vehicleCell } from '../components/typeCells'
 import { UomSelect } from '../components/UomSelect'
 import { useLookup } from '../components/hooks'
 import { ErrorBox, Section } from '../components/ui'
@@ -19,10 +21,10 @@ const HEADER_FIELDS = ['templateName', 'description', 'legalEntityId', 'customer
 const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
 const BUY_COLS = ['buyRate', 'buyCurrencyId', 'vendorId']
-const EMPTY: TemplateBundle = { template: { templateName: '', templateScope: 'CUSTOM', isActive: true }, legs: [], terms: [] }
+const EMPTY: TemplateBundle = { template: { templateName: '', quotationTypeId: 0, templateScope: 'CUSTOM', isActive: true }, legs: [], terms: [] }
 
 /** In a template every detail may stay open, so nothing is marked as required or shown with a value that is not set. */
-const optional = (entity: string) => ({ ...metaOf(entity), fields: metaOf(entity).fields.map(f => ({ ...f, required: false })) })
+const optional = (meta: EntityMeta) => ({ ...meta, fields: meta.fields.map(f => ({ ...f, required: false })) })
 
 /** The whole template is edited on screen and saved in one go. */
 export default function TemplatePage() {
@@ -32,6 +34,7 @@ export default function TemplatePage() {
   const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
   const services = useLookup<ServiceType>('serviceType')
+  const types = useQuotationTypes()
   const q = useQuery({ queryKey: ['template', id], queryFn: () => templatesApi.get(id!), enabled: id != null })
   const [draft, setDraft] = useState<TemplateBundle>(EMPTY)
   const [dirty, setDirty] = useState(false)
@@ -45,9 +48,11 @@ export default function TemplatePage() {
     },
   })
   if (q.error) return <ErrorBox error={q.error} />
-  if (id != null && !q.data) return <p className="muted">Loading…</p>
+  if (types.error) return <ErrorBox error={types.error} />
+  if ((id != null && !q.data) || !types.ready) return <p className="muted">Loading…</p>
 
   const t = draft.template
+  const setup = types.of(t.quotationTypeId)
   const editable = id == null || canEdit(me.data, q.data!.template)
   const change = (patch: Partial<TemplateBundle>) => { setDraft({ ...draft, ...patch }); setDirty(true) }
   const setLeg = (i: number, l: TemplateLegBundle) => change({ legs: draft.legs.map((x, k) => (k === i ? l : x)) })
@@ -72,20 +77,28 @@ export default function TemplatePage() {
       <Section title="General" actions={editable && canManage(me.data, t.legalEntityId) && (
         <label className="inline">Kind <select value={t.templateScope} onChange={e => change({ template: { ...t, templateScope: e.target.value as QuoteTemplate['templateScope'] } })}>
           <option value="CUSTOM">Customized</option><option value="STANDARD">Standard</option></select></label>)}>
-        <RecordForm meta={metaOf('quoteTemplate')} value={t as unknown as Row} only={HEADER_FIELDS} disabled={!editable}
+        <div className="form-grid">
+          <label><span>Quotation type *</span>
+            <select value={setup.id} disabled={!editable || draft.legs.length > 0} title={draft.legs.length > 0 ? 'Remove the services first to change the type' : undefined}
+              onChange={e => change({ template: { ...t, quotationTypeId: Number(e.target.value) } })}>
+              {types.types.concat(types.types.some(x => x.quotationTypeId === setup.id) ? [] : [{ quotationTypeId: setup.id, typeCode: '', typeName: setup.name, sortNo: 0 }])
+                .map(x => <option key={x.quotationTypeId} value={x.quotationTypeId!}>{x.typeName}</option>)}
+            </select></label>
+        </div>
+        <RecordForm meta={metaOf('quoteTemplate')} value={t as unknown as Row} only={setup.fields(HEADER_FIELDS)} disabled={!editable}
           onChange={v => change({ template: v as unknown as QuoteTemplate })} />
         <p className="muted small">Anything left empty is chosen on the quote.</p>
       </Section>
 
       <Section title="Services and charges">
         {draft.legs.map((l, i) => (
-          <LegEditor key={l.leg.seqNo} value={l} all={draft.legs} services={services.data ?? []} editable={editable}
+          <LegEditor key={l.leg.seqNo} value={l} all={draft.legs} services={services.data ?? []} setup={setup} editable={editable}
             showBuy={!!me.data?.canSeeBuyRates} onChange={x => setLeg(i, x)}
             onRemove={() => change({ legs: draft.legs.filter((_, k) => k !== i) })} />
         ))}
         {editable && <select value="" onChange={e => addLeg(Number(e.target.value))}>
           <option value="">Add a service…</option>
-          {services.data?.filter(s => s.isActive).map(s => <option key={s.serviceTypeId} value={s.serviceTypeId!}>{s.serviceName}</option>)}
+          {setup.services.map(s => <option key={s.serviceTypeId} value={s.serviceTypeId!}>{s.serviceName}</option>)}
         </select>}
       </Section>
 
@@ -98,12 +111,12 @@ export default function TemplatePage() {
   )
 }
 
-function LegEditor({ value, all, services, editable, showBuy, onChange, onRemove }: {
-  value: TemplateLegBundle; all: TemplateLegBundle[]; services: ServiceType[]; editable: boolean; showBuy: boolean
+function LegEditor({ value, all, services, setup, editable, showBuy, onChange, onRemove }: {
+  value: TemplateLegBundle; all: TemplateLegBundle[]; services: ServiceType[]; setup: TypeSetup; editable: boolean; showBuy: boolean
   onChange: (l: TemplateLegBundle) => void; onRemove: () => void
 }) {
   const { leg, equipment, charges } = value
-  const nameOf = (id: number) => services.find(s => s.serviceTypeId === id)?.serviceName ?? 'Service'
+  const nameOf = setup.serviceName
   const mode = services.find(s => s.serviceTypeId === leg.serviceTypeId)?.modeGroup
   const detail = DETAIL[mode ?? '']
   const patchLeg = (p: Partial<TemplateLeg>) => onChange({ ...value, leg: { ...leg, ...p } })
@@ -125,24 +138,25 @@ function LegEditor({ value, all, services, editable, showBuy, onChange, onRemove
         </span>
       </div>
       <h4>Charges</h4>
-      <LocalTable<TemplateCharge> meta={metaOf('templateCharge')} rows={charges} editable={editable}
-        columns={showBuy ? CHARGE_COLS : CHARGE_COLS.filter(c => !BUY_COLS.includes(c))}
-        cells={{ basis: (r, patch, disabled) => <UomSelect basis={r.basis} equipmentTypeId={r.equipmentTypeId} disabled={disabled}
+      <LocalTable<TemplateCharge> meta={setup.words('templateCharge')} rows={charges} editable={editable}
+        columns={setup.fields(showBuy ? CHARGE_COLS : CHARGE_COLS.filter(c => !BUY_COLS.includes(c)))}
+        cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => <UomSelect freight={setup.isFreight} basis={r.basis} equipmentTypeId={r.equipmentTypeId} disabled={disabled}
           onChange={v => patch(v as Partial<TemplateCharge>)} /> }}
         newRow={() => ({ templateLegId: 0, quoteTemplateId: 0, chargeCodeId: 0, seqNo: charges.length + 1, quantity: 1, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
         onChange={c => onChange({ ...value, charges: c })} />
       {hasEquipment(mode) && <>
-        <h4>Equipment</h4>
-        <LocalTable<TemplateEquipment> meta={metaOf('templateEquipment')} rows={equipment} editable={editable} columns={['equipmentTypeId', 'quantity', 'ownership']}
+        <h4>{setup.isFreight ? 'Equipment' : 'Vehicles'}</h4>
+        <LocalTable<TemplateEquipment> meta={setup.words('templateEquipment')} rows={equipment} editable={editable} columns={setup.fields(['equipmentTypeId', 'quantity', 'ownership'])}
+          cells={vehicleCell(setup)}
           newRow={() => ({ templateLegId: 0, quoteTemplateId: 0, equipmentTypeId: 0, quantity: 1, ownership: 'COC' })}
           onChange={e => onChange({ ...value, equipment: e })} />
       </>}
       <details>
         <summary>Route and service details</summary>
-        <RecordForm meta={optional('templateLeg')} value={leg as unknown as Row} only={LEG_FIELDS} disabled={!editable}
+        <RecordForm meta={optional(setup.words('templateLeg'))} value={leg as unknown as Row} only={setup.fields(LEG_FIELDS)} disabled={!editable}
           onChange={v => onChange({ ...value, leg: v as unknown as TemplateLeg })} />
-        {detail && <RecordForm meta={optional(detail.entity)} value={leg.detailJson ? JSON.parse(leg.detailJson) as Row : {}} disabled={!editable}
-          only={detail.fields.filter(f => !NOT_IN_TEMPLATE.has(f))} onChange={setDetail} />}
+        {detail && <RecordForm meta={optional(setup.words(detail.entity))} value={leg.detailJson ? JSON.parse(leg.detailJson) as Row : {}} disabled={!editable}
+          only={setup.fields(detail.fields).filter(f => !NOT_IN_TEMPLATE.has(f))} onChange={setDetail} />}
       </details>
     </div>
   )

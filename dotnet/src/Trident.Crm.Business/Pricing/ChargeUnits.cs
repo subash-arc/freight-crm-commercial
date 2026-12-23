@@ -16,7 +16,8 @@ public static class ChargeUnits
     private static readonly HashSet<string> Bases = new(StringComparer.OrdinalIgnoreCase)
     {
         "PER_SHIPMENT", PerContainer, "PER_KG", "PER_CHARGEABLE_KG", "PER_CBM", "PER_WM", "PER_BL", "PER_AWB", PerTruck,
-        "PER_HS_LINE", "PER_BOE", "PER_PALLET", "PER_DAY", "PCT_OF_VALUE", "PCT_OF_FREIGHT", "LUMPSUM"
+        "PER_HS_LINE", "PER_BOE", "PER_PALLET", "PER_ORDER", "PER_PIECE", "PER_CARTON",
+        "PER_SQM", "PER_HOUR", "PER_DROP", "PER_DAY", "PCT_OF_VALUE", "PCT_OF_FREIGHT", "LUMPSUM"
     };
 
     /// <summary>The basis a container or truck size is charged by; null for other equipment (e.g. air ULDs).</summary>

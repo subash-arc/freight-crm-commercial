@@ -45,6 +45,7 @@ Production uses JWT bearer tokens (`Auth:Authority`, `Auth:Audience`); the token
 | Quotes | `GET/POST /api/quotes`, `GET /api/quotes/{id}`, `POST /api/quotes/{id}/lost|cancel|handover` |
 | Versions | `GET/PUT /api/quote-versions/{id}`, `POST/DELETE /api/quote-versions/{id}/{part}` (options, cargo, legs, air, ocean, road, rail, customs, customs-lines, courier, equipment, charges, terms), `POST .../recalculate|refresh-fx|submit|reopen|send|respond|revise` |
 | Templates | `GET/POST /api/quote-templates`, `GET/PUT /api/quote-templates/{id}`, `POST /api/quote-templates/from-version/{versionId}`, `POST /api/quote-templates/{id}/copy|active`. To use one, send `quoteTemplateId` to `POST /api/quotes`; lines that could not be copied come back in `warnings`. |
+| Quotation types | Send `quotationTypeId` to `POST /api/quotes` (empty = the template's type, else Freight and customs); filter with `GET /api/quotes?quotationTypeId=`. Setup is master data: `/api/entities/quotation-type`, `quotation-type-service`, `quotation-type-charge`. |
 | Approvals | `GET /api/approvals/inbox`, `POST /api/approvals/{id}/decision` |
 | Rates | `POST /api/rates/batches/upload` (Excel), `GET /api/rates/upload-columns`, `POST /api/rates/batches/{id}/publish`, `POST /api/rates/search` |
 | Master data | `GET /api/entities` (list), `GET/POST /api/entities/{table}`, `GET/DELETE /api/entities/{table}/{id}`, e.g. `/api/entities/charge-code` |

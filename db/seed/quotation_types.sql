@@ -1,0 +1,61 @@
+PROMPT quotation types (what is offered on each type and the name it is shown under)
+DECLARE
+  v_new  BOOLEAN;
+  v_type NUMBER; -- the type added last
+
+  -- v_new tells the caller whether the type was added now; a type that is already there keeps its own setup
+  PROCEDURE add_type(p_code VARCHAR2, p_name VARCHAR2, p_description VARCHAR2, p_freight NUMBER, p_sort NUMBER) IS
+  BEGIN
+    SELECT MAX(QUOTATION_TYPE_ID) INTO v_type FROM CRM_QUOTATION_TYPE WHERE TYPE_CODE = p_code;
+    v_new := v_type IS NULL;
+    IF v_new THEN
+      INSERT INTO CRM_QUOTATION_TYPE (TYPE_CODE, TYPE_NAME, DESCRIPTION, IS_FREIGHT, SORT_NO, CREATED_BY_ID)
+      VALUES (p_code, p_name, p_description, p_freight, p_sort, 0) RETURNING QUOTATION_TYPE_ID INTO v_type;
+    END IF;
+  END;
+
+  PROCEDURE service(p_service VARCHAR2, p_name VARCHAR2, p_sort NUMBER) IS
+  BEGIN
+    INSERT INTO CRM_QUOTATION_TYPE_SERVICE (QUOTATION_TYPE_ID, SERVICE_TYPE_ID, DISPLAY_NAME, SORT_NO, CREATED_BY_ID)
+    VALUES (v_type, (SELECT SERVICE_TYPE_ID FROM CRM_SERVICE_TYPE WHERE SERVICE_CODE = p_service), p_name, p_sort, 0);
+  END;
+
+  -- no unit = the usual unit of the charge code or service
+  PROCEDURE charge(p_code VARCHAR2, p_name VARCHAR2, p_basis VARCHAR2, p_sort NUMBER) IS
+  BEGIN
+    INSERT INTO CRM_QUOTATION_TYPE_CHARGE (QUOTATION_TYPE_ID, CHARGE_CODE_ID, DISPLAY_NAME, DEFAULT_BASIS, SORT_NO, CREATED_BY_ID)
+    VALUES (v_type, (SELECT CHARGE_CODE_ID FROM CRM_CHARGE_CODE WHERE CHARGE_CODE = p_code), p_name, p_basis, p_sort, 0);
+  END;
+
+  PROCEDURE term(p_code VARCHAR2, p_category VARCHAR2, p_text VARCHAR2) IS
+    v_cnt NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO v_cnt FROM CRM_TERM_TEMPLATE WHERE TERM_CODE = p_code;
+    IF v_cnt = 0 THEN
+      INSERT INTO CRM_TERM_TEMPLATE (TERM_CODE, TERM_CATEGORY, QUOTATION_TYPE_ID, TERM_TEXT, IS_DEFAULT, CREATED_BY_ID)
+      VALUES (p_code, p_category, v_type, p_text, 1, 0);
+    END IF;
+  END;
+BEGIN
+  -- nothing listed under a type = every service and charge code, under its standard name
+  add_type('FREIGHT', 'Freight and customs', 'Air, sea, land and rail freight, customs clearance and door delivery.', 1, 10);
+  IF v_new THEN
+    UPDATE CRM_TERM_TEMPLATE SET QUOTATION_TYPE_ID = v_type, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+     WHERE TERM_CODE IN ('VAL-STD', 'EXC-DUTY', 'EXC-INSP') AND QUOTATION_TYPE_ID IS NULL;
+  END IF;
+
+  add_type('LOCAL_TRANSPORT', 'Local transport', 'Trucking within the country, priced per trip, hour or drop.', 0, 20);
+  IF v_new THEN
+    service('ROAD_FTL', 'Full vehicle', 10);
+    service('ROAD_LTL', 'Shared vehicle', 20);
+    charge('FRT', 'Transport', NULL, 10);
+    charge('HDL', 'Loading and unloading', 'PER_HOUR', 20);
+    charge('SURCH', 'Waiting time and extras', 'PER_HOUR', 30);
+    charge('FUEL', 'Fuel surcharge', NULL, 40);
+    charge('PORT', 'Tolls and gate passes', 'PER_TRUCK', 50);
+    charge('ADMIN', 'Service fee', NULL, 60);
+    term('VAL-LOCAL', 'VALIDITY', 'Rates are valid until the date shown and subject to vehicle availability at the time of booking.');
+    term('EXC-LOCAL', 'EXCLUSION', 'Waiting time, tolls, gate passes, parking and permits are excluded unless shown, and billed at actuals.');
+  END IF;
+END;
+/

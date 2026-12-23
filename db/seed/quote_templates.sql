@@ -5,10 +5,11 @@ DECLARE
   v_leg NUMBER;
   v_seq NUMBER;
 
-  PROCEDURE template(p_name VARCHAR2, p_description VARCHAR2, p_direction VARCHAR2, p_services VARCHAR2) IS
+  PROCEDURE template(p_name VARCHAR2, p_description VARCHAR2, p_direction VARCHAR2, p_services VARCHAR2,
+                     p_type VARCHAR2 DEFAULT 'FREIGHT') IS
   BEGIN
-    INSERT INTO CRM_QUOTE_TEMPLATE (TEMPLATE_NAME, DESCRIPTION, TEMPLATE_SCOPE, DIRECTION, SERVICE_SCOPE, CREATED_BY_ID)
-    VALUES (p_name, p_description, 'STANDARD', p_direction, p_services, 0) RETURNING QUOTE_TEMPLATE_ID INTO v_tpl;
+    INSERT INTO CRM_QUOTE_TEMPLATE (TEMPLATE_NAME, DESCRIPTION, TEMPLATE_SCOPE, QUOTATION_TYPE_ID, DIRECTION, SERVICE_SCOPE, CREATED_BY_ID)
+    VALUES (p_name, p_description, 'STANDARD', (SELECT QUOTATION_TYPE_ID FROM CRM_QUOTATION_TYPE WHERE TYPE_CODE = p_type), p_direction, p_services, 0) RETURNING QUOTE_TEMPLATE_ID INTO v_tpl;
     v_seq := 0;
   END;
 
@@ -75,7 +76,7 @@ BEGIN
   template('Import customs clearance only', 'Standalone clearance under the customer''s importer code.', 'IMPORT', 'CUSTOMS');
   import_clearance(NULL, 'SEA');
 
-  template('Local transport', 'Trucking within the country, no freight leg.', 'DOMESTIC', 'ROAD_FTL');
+  template('Local transport', 'Trucking within the country.', 'DOMESTIC', 'ROAD_FTL', 'LOCAL_TRANSPORT');
   leg('ROAD_FTL');
   charge('FRT', NULL, 'Transport');
 END;

@@ -1,6 +1,6 @@
 -- =====================================================================================
 -- Trident CRM Commercial module: rollback
--- Drops ONLY the 8 packages and 64 tables that CRM_01_install.sql creates, by exact
+-- Drops ONLY the 8 packages and 67 tables that CRM_01_install.sql creates, by exact
 -- name. Any other object in the schema, including other CRM_ objects, is left alone.
 -- Data in these tables is lost (PURGE: no recycle bin). Take an export first if needed.
 -- Constraints and indexes go with their tables. Objects that do not exist are skipped.
@@ -13,7 +13,8 @@ DECLARE
         'CRM_SECURITY_PKG', 'CRM_MASTER_PKG', 'CRM_UTIL_PKG');
   v_tables t_names := t_names('CRM_COUNTRY', 'CRM_CURRENCY', 'CRM_LEGAL_ENTITY', 'CRM_ENTITY_CURRENCY', 'CRM_BRANCH',
         'CRM_LOCATION', 'CRM_SERVICE_TYPE', 'CRM_EQUIPMENT_TYPE', 'CRM_PACKAGE_TYPE', 'CRM_INCOTERM',
-        'CRM_TAX_CODE', 'CRM_TAX_RULE', 'CRM_CHARGE_CODE', 'CRM_HS_CODE', 'CRM_FX_RATE',
+        'CRM_TAX_CODE', 'CRM_TAX_RULE', 'CRM_CHARGE_CODE', 'CRM_QUOTATION_TYPE',
+        'CRM_QUOTATION_TYPE_SERVICE', 'CRM_QUOTATION_TYPE_CHARGE', 'CRM_HS_CODE', 'CRM_FX_RATE',
         'CRM_TERM_TEMPLATE', 'CRM_MARGIN_POLICY', 'CRM_ROLE', 'CRM_APPROVAL_RULE', 'CRM_DOC_SEQUENCE',
         'CRM_APP_USER', 'CRM_USER_ROLE', 'CRM_PARTY', 'CRM_CONTACT', 'CRM_LEAD', 'CRM_OPPORTUNITY',
         'CRM_ACTIVITY', 'CRM_FX_SNAPSHOT', 'CRM_FX_SNAPSHOT_RATE', 'CRM_QUOTE_HEADER',
@@ -49,7 +50,8 @@ PROMPT === Remaining objects from this module (expect none)
 SELECT object_name, object_type FROM user_objects
  WHERE object_name IN ('CRM_COUNTRY', 'CRM_CURRENCY', 'CRM_LEGAL_ENTITY', 'CRM_ENTITY_CURRENCY', 'CRM_BRANCH',
         'CRM_LOCATION', 'CRM_SERVICE_TYPE', 'CRM_EQUIPMENT_TYPE', 'CRM_PACKAGE_TYPE', 'CRM_INCOTERM',
-        'CRM_TAX_CODE', 'CRM_TAX_RULE', 'CRM_CHARGE_CODE', 'CRM_HS_CODE', 'CRM_FX_RATE',
+        'CRM_TAX_CODE', 'CRM_TAX_RULE', 'CRM_CHARGE_CODE', 'CRM_QUOTATION_TYPE',
+        'CRM_QUOTATION_TYPE_SERVICE', 'CRM_QUOTATION_TYPE_CHARGE', 'CRM_HS_CODE', 'CRM_FX_RATE',
         'CRM_TERM_TEMPLATE', 'CRM_MARGIN_POLICY', 'CRM_ROLE', 'CRM_APPROVAL_RULE', 'CRM_DOC_SEQUENCE',
         'CRM_APP_USER', 'CRM_USER_ROLE', 'CRM_PARTY', 'CRM_CONTACT', 'CRM_LEAD', 'CRM_OPPORTUNITY',
         'CRM_ACTIVITY', 'CRM_FX_SNAPSHOT', 'CRM_FX_SNAPSHOT_RATE', 'CRM_QUOTE_HEADER',

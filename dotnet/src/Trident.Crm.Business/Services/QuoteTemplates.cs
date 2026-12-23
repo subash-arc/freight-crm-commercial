@@ -52,7 +52,7 @@ public static class QuoteTemplates
             {
                 TemplateName = req.TemplateName, Description = req.Description, TemplateScope = req.TemplateScope,
                 LegalEntityId = header.LegalEntityId, CustomerId = own ? header.CustomerId : null,
-                QuoteType = header.QuoteType, Direction = header.Direction, QuoteCurrencyId = b.Version.QuoteCurrencyId,
+                QuoteType = header.QuoteType, QuotationTypeId = header.QuotationTypeId, Direction = header.Direction, QuoteCurrencyId = b.Version.QuoteCurrencyId,
                 IncotermId = b.Version.IncotermId, IncotermPlace = own ? b.Version.IncotermPlace : null,
                 ValidityDays = validity > 0 ? validity : null, PaymentTermsDays = own ? b.Version.PaymentTermsDays : null
             },

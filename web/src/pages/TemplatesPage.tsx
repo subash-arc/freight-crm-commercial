@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi, templatesApi } from '../api/endpoints'
-import type { QuoteTemplate, ServiceType } from '../api/types'
-import { useLookup, useLookupMap } from '../components/hooks'
+import type { QuoteTemplate } from '../api/types'
+import { useLookupMap } from '../components/hooks'
 import { ErrorBox, Section, fmt } from '../components/ui'
 import { label } from '../meta/meta'
-import { canEdit, serviceNames } from '../meta/templates'
+import { useQuotationTypes } from '../meta/quotationTypes'
+import { canEdit } from '../meta/templates'
 
 export default function TemplatesPage() {
   const nav = useNavigate()
@@ -46,18 +47,19 @@ export default function TemplatesPage() {
 function TemplateTable({ rows, empty, editable, onCopy, onToggle }: {
   rows: QuoteTemplate[]; empty: string; editable: (t: QuoteTemplate) => boolean; onCopy: (t: QuoteTemplate) => void; onToggle: (t: QuoteTemplate) => void
 }) {
-  const services = useLookup<ServiceType>('serviceType')
+  const types = useQuotationTypes()
   const parties = useLookupMap('party')
   const entities = useLookupMap('legalEntity')
   if (rows.length === 0) return <p className="muted">{empty}</p>
   return (
     <div className="table-wrap"><table className="grid">
-      <thead><tr><th>Template</th><th>Services</th><th>Direction</th><th>Customer</th><th>Entity</th><th>Last changed</th><th /></tr></thead>
+      <thead><tr><th>Template</th><th>Type</th><th>Services</th><th>Direction</th><th>Customer</th><th>Entity</th><th>Last changed</th><th /></tr></thead>
       <tbody>{rows.map(t => (
         <tr key={t.quoteTemplateId}>
           <td><Link to={`/templates/${t.quoteTemplateId}`}><b>{t.templateName}</b></Link>{!t.isActive && <span className="badge grey">archived</span>}
             {t.description && <div className="muted small">{t.description}</div>}</td>
-          <td>{serviceNames(t.serviceScope, services.data)}</td><td>{t.direction ? label(t.direction) : 'Any'}</td>
+          <td>{types.of(t.quotationTypeId).name}</td><td>{types.of(t.quotationTypeId).scopeNames(t.serviceScope)}</td>
+          <td>{!types.of(t.quotationTypeId).isFreight ? '' : t.direction ? label(t.direction) : 'Any'}</td>
           <td>{t.customerId ? parties.get(t.customerId) : 'Any'}</td><td>{t.legalEntityId ? entities.get(t.legalEntityId) : 'All'}</td>
           <td>{fmt.date(t.updatedAt ?? t.createdAt)}</td>
           <td className="actions"><span className="row gap push">

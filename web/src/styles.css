@@ -138,7 +138,7 @@ textarea { min-height: 60px; resize: vertical; }
 /* templates */
 .notice { background: #fff4dd; color: #8a5a00; border: 1px solid #f0d9a8; border-radius: 6px; padding: 8px 12px; }
 .notice ul { margin: 4px 0 0; padding-left: 18px; }
-.form-grid + p, .form-grid + .row { margin: 10px 0 0; }
+.form-grid + p, .form-grid + .row, .form-grid + .form-grid { margin: 10px 0 0; }
 .detail-form { margin: 10px 0; }
 .detail-form .btn { margin-top: 8px; }
 .leg h4 { margin: 10px 0 6px; }

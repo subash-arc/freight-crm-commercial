@@ -15,6 +15,7 @@ public partial class QuoteTemplate : AuditedEntity
     public long? LegalEntityId { get; set; }
     public long? CustomerId { get; set; }
     [MaxLength(20), AllowedValues(null, "SPOT", "CONTRACT", "TENDER")] public string? QuoteType { get; set; }
+    public long QuotationTypeId { get; set; }
     [MaxLength(20), AllowedValues(null, "IMPORT", "EXPORT", "CROSS_TRADE", "DOMESTIC")] public string? Direction { get; set; }
     [MaxLength(200)] public string? ServiceScope { get; set; }
     public long? QuoteCurrencyId { get; set; }

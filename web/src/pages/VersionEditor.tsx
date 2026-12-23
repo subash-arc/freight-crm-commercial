@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi, type VersionBundle, type VersionPart } from '../api/endpoints'
 import type { QuoteLeg, ServiceType } from '../api/types'
-import { metaOf } from '../meta/meta'
+import { metaOf, type EntityMeta } from '../meta/meta'
+import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
 import { DETAIL, LEG_FIELDS, hasEquipment } from '../meta/legFields'
 import SaveAsTemplate from './SaveAsTemplate'
 import { RecordForm } from '../components/RecordForm'
 import { EditableTable } from '../components/EditableTable'
+import { chargeCell, vehicleCell } from '../components/typeCells'
 import { UomSelect } from '../components/UomSelect'
 import { useLookup, useLookupMap } from '../components/hooks'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
@@ -18,11 +20,13 @@ const VERSION_FIELDS = ['quoteCurrencyId', 'incotermId', 'incotermPlace', 'valid
 const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
 
-export default function VersionEditor({ versionId, onChanged }: { versionId: number; onChanged: () => void }) {
+export default function VersionEditor({ versionId, quotationTypeId, onChanged }: { versionId: number; quotationTypeId: number; onChanged: () => void }) {
   const qc = useQueryClient()
   const key = ['version', versionId]
   const q = useQuery({ queryKey: key, queryFn: () => quotesApi.version(versionId) })
   const services = useLookup<ServiceType>('serviceType')
+  const types = useQuotationTypes()
+  const setup = types.of(quotationTypeId)
   const currencies = useLookupMap('currency')
   const [error, setError] = useState<unknown>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
@@ -40,8 +44,8 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
     try { await quotesApi.deletePart(versionId, part, Number(row[idKey]), Number(row.rowVersion)); setError(null); refresh() } catch (e) { setError(e) }
   }
 
-  if (q.isLoading) return <p className="muted">Loading version…</p>
-  if (q.error || !q.data) return <ErrorBox error={q.error} />
+  if (q.isLoading || (!types.ready && !types.error)) return <p className="muted">Loading version…</p>
+  if (q.error || types.error || !q.data) return <ErrorBox error={q.error ?? types.error} />
   const b = q.data
   const v = b.version
   const editable = v.versionStatus === 'DRAFT'
@@ -77,22 +81,22 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
         </div>
       </div>
       <ErrorBox error={error} />
-      {savingTemplate && <SaveAsTemplate versionId={versionId} onClose={() => setSavingTemplate(false)} />}
+      {savingTemplate && <SaveAsTemplate versionId={versionId} freight={setup.isFreight} onClose={() => setSavingTemplate(false)} />}
 
       <div className="totals">
         <div><span>Sell</span><b>{fmt.money(v.totalSellQuoteCcy, ccy)}</b></div>
         <div><span>Sell (base)</span><b>{fmt.money(v.totalSellBase)}</b></div>
         <div><span>Buy (base)</span><b>{fmt.money(v.totalBuyBase)}</b></div>
         <div><span>Margin</span><b>{fmt.money(v.marginBase)} · {fmt.pct(v.marginPct)}</b></div>
-        <div><span>Duties / pass-through</span><b>{fmt.money(v.totalPassThroughBase)}</b></div>
+        {setup.isFreight && <div><span>Duties / pass-through</span><b>{fmt.money(v.totalPassThroughBase)}</b></div>}
         <div><span>VAT</span><b>{fmt.money(v.totalTaxQuoteCcy, ccy)}</b></div>
       </div>
 
-      <VersionFields bundle={b} editable={editable} onSave={row => act.mutate(() => quotesApi.saveVersion(versionId, row as never))} />
+      <VersionFields bundle={b} setup={setup} editable={editable} onSave={row => act.mutate(() => quotesApi.saveVersion(versionId, row as never))} />
 
-      <Section title="Cargo">
-        <EditableTable meta={metaOf('quoteCargoLine')} rows={b.cargo as unknown as Row[]} editable={editable}
-          columns={['lineNo', 'commodity', 'packageCount', 'packageTypeId', 'lengthCm', 'widthCm', 'heightCm', 'grossWeightKg', 'volumeCbm', 'isStackable', 'isDg', 'dgClass', 'unNo', 'cargoValue', 'cargoValueCurrencyId']}
+      <Section title={setup.isFreight ? 'Cargo' : 'Goods'}>
+        <EditableTable meta={setup.words('quoteCargoLine')} rows={b.cargo as unknown as Row[]} editable={editable}
+          columns={setup.fields(['lineNo', 'commodity', 'packageCount', 'packageTypeId', 'lengthCm', 'widthCm', 'heightCm', 'grossWeightKg', 'volumeCbm', 'isStackable', 'isDg', 'dgClass', 'unNo', 'cargoValue', 'cargoValueCurrencyId'])}
           newRow={() => ({ lineNo: b.cargo.length + 1, commodity: '', isStackable: true, isDg: false })}
           onSave={savePart('cargo')} onDelete={delPart('cargo', 'quoteCargoLineId')} />
       </Section>
@@ -101,10 +105,10 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
         <Section key={opt.quoteOptionId} title={`Option ${opt.optionCode}${opt.optionLabel ? ' · ' + opt.optionLabel : ''}`}
           actions={<span className="muted">Sell {fmt.money(opt.totalSellBase)} · margin {fmt.pct(opt.marginPct)}</span>}>
           {b.legs.filter(l => l.quoteOptionId === opt.quoteOptionId).map(leg => (
-            <LegCard key={leg.quoteLegId} leg={leg} bundle={b} service={svc.get(leg.serviceTypeId)} editable={editable}
+            <LegCard key={leg.quoteLegId} leg={leg} bundle={b} service={svc.get(leg.serviceTypeId)} setup={setup} editable={editable}
               savePart={savePart} delPart={delPart} />
           ))}
-          {editable && <AddLeg bundle={b} optionId={opt.quoteOptionId!} services={services.data ?? []} onAdd={savePart('legs')} />}
+          {editable && <AddLeg bundle={b} optionId={opt.quoteOptionId!} setup={setup} onAdd={savePart('legs')} />}
         </Section>
       ))}
 
@@ -125,18 +129,18 @@ export default function VersionEditor({ versionId, onChanged }: { versionId: num
   )
 }
 
-function VersionFields({ bundle, editable, onSave }: { bundle: VersionBundle; editable: boolean; onSave: (r: Row) => void }) {
+function VersionFields({ bundle, setup, editable, onSave }: { bundle: VersionBundle; setup: TypeSetup; editable: boolean; onSave: (r: Row) => void }) {
   const [draft, setDraft] = useState<Row>(bundle.version as unknown as Row)
   useEffect(() => setDraft(bundle.version as unknown as Row), [bundle.version])
   return (
     <Section title="Commercial terms" actions={editable && <button className="btn small" onClick={() => onSave(draft)}>Save</button>}>
-      <RecordForm meta={metaOf('quoteVersion')} value={draft} onChange={setDraft} only={VERSION_FIELDS} disabled={!editable} />
+      <RecordForm meta={setup.words('quoteVersion')} value={draft} onChange={setDraft} only={setup.fields(VERSION_FIELDS)} disabled={!editable} />
     </Section>
   )
 }
 
-function LegCard({ leg, bundle, service, editable, savePart, delPart }: {
-  leg: QuoteLeg; bundle: VersionBundle; service?: ServiceType; editable: boolean
+function LegCard({ leg, bundle, service, setup, editable, savePart, delPart }: {
+  leg: QuoteLeg; bundle: VersionBundle; service?: ServiceType; setup: TypeSetup; editable: boolean
   savePart: (p: VersionPart) => (r: Row) => Promise<void>; delPart: (p: VersionPart, k: string) => (r: Row) => Promise<void>
 }) {
   const [draft, setDraft] = useState<Row>(leg as unknown as Row)
@@ -152,22 +156,23 @@ function LegCard({ leg, bundle, service, editable, savePart, delPart }: {
   return (
     <div className="leg">
       <div className="leg-head">
-        <b>{leg.seqNo}. {service?.serviceName ?? 'Service'}</b>
-        {parent && <span className="muted">serves leg {parent.seqNo}</span>}
+        <b>{leg.seqNo}. {setup.serviceName(leg.serviceTypeId)}</b>
+        {parent && <span className="muted">serves {setup.isFreight ? 'leg ' : ''}{parent.seqNo}</span>}
         {leg.chargeableQty != null && <span className="pill">{leg.chargeableQty} {leg.chargeableUom?.toLowerCase()}</span>}
         <span className="muted">buy {fmt.money(leg.legBuyBase)} · sell {fmt.money(leg.legSellBase)}</span>
         {editable && <span className="row gap push">
-          <button className="btn small" onClick={() => savePart('legs')(draft)}>Save leg</button>
+          <button className="btn small" onClick={() => savePart('legs')(draft)}>{setup.isFreight ? 'Save leg' : 'Save service'}</button>
           <button className="btn small danger" onClick={() => delPart('legs', 'quoteLegId')(leg as unknown as Row)}>Remove</button>
         </span>}
       </div>
-      <RecordForm meta={metaOf('quoteLeg')} value={draft} onChange={setDraft} only={LEG_FIELDS} disabled={!editable} />
-      {detail && detailRow && <DetailForm entity={detail.entity} fields={detail.fields} row={detailRow} editable={editable} onSave={savePart(detail.part)} />}
+      <RecordForm meta={setup.words('quoteLeg')} value={draft} onChange={setDraft} only={setup.fields(LEG_FIELDS)} disabled={!editable} />
+      {detail && detailRow && <DetailForm meta={setup.words(detail.entity)} fields={setup.fields(detail.fields)} row={detailRow} editable={editable} onSave={savePart(detail.part)} />}
       {hasEquipment(mode) && (
         <>
-          <h4>Equipment</h4>
-          <EditableTable meta={metaOf('legEquipment')} rows={bundle.equipment.filter(e => e.quoteLegId === leg.quoteLegId) as unknown as Row[]}
-            editable={editable} columns={['equipmentTypeId', 'quantity', 'ownership', 'isOverweight', 'isOog', 'remarks']}
+          <h4>{setup.isFreight ? 'Equipment' : 'Vehicles'}</h4>
+          <EditableTable meta={setup.words('legEquipment')} rows={bundle.equipment.filter(e => e.quoteLegId === leg.quoteLegId) as unknown as Row[]}
+            editable={editable} columns={setup.fields(['equipmentTypeId', 'quantity', 'ownership', 'isOverweight', 'isOog', 'remarks'])}
+            cells={vehicleCell(setup)}
             newRow={() => ({ quoteLegId: leg.quoteLegId, quantity: 1, ownership: 'COC' })}
             onSave={savePart('equipment')} onDelete={delPart('equipment', 'legEquipmentId')} />
         </>
@@ -182,35 +187,35 @@ function LegCard({ leg, bundle, service, editable, savePart, delPart }: {
         </>
       )}
       <h4>Charges</h4>
-      <EditableTable meta={metaOf('quoteCharge')} rows={charges as unknown as Row[]} editable={editable} columns={CHARGE_COLS}
+      <EditableTable meta={setup.words('quoteCharge')} rows={charges as unknown as Row[]} editable={editable} columns={setup.fields(CHARGE_COLS)}
         readOnlyColumns={['sellAmount', 'marginBase', 'taxCodeId']}
-        cells={{ basis: (r, patch, disabled) => (
-          <UomSelect basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />) }}
+        cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => (
+          <UomSelect freight={setup.isFreight} basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />) }}
         newRow={() => ({ quoteLegId: leg.quoteLegId, seqNo: charges.length + 1, quantity: 1, sellCurrencyId: sellCcy, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
         onSave={savePart('charges')} onDelete={delPart('charges', 'quoteChargeId')} />
     </div>
   )
 }
 
-function DetailForm({ entity, fields, row, editable, onSave }: { entity: string; fields: string[]; row: Row; editable: boolean; onSave: (r: Row) => Promise<void> }) {
+function DetailForm({ meta, fields, row, editable, onSave }: { meta: EntityMeta; fields: string[]; row: Row; editable: boolean; onSave: (r: Row) => Promise<void> }) {
   const [draft, setDraft] = useState<Row>(row)
   useEffect(() => setDraft(row), [row])
   return (
     <div className="detail-form">
-      <RecordForm meta={metaOf(entity)} value={draft} onChange={setDraft} only={fields} disabled={!editable} />
+      <RecordForm meta={meta} value={draft} onChange={setDraft} only={fields} disabled={!editable} />
       {editable && <button className="btn small" onClick={() => onSave(draft)}>Save details</button>}
     </div>
   )
 }
 
-function AddLeg({ bundle, optionId, services, onAdd }: { bundle: VersionBundle; optionId: number; services: ServiceType[]; onAdd: (r: Row) => Promise<void> }) {
+function AddLeg({ bundle, optionId, setup, onAdd }: { bundle: VersionBundle; optionId: number; setup: TypeSetup; onAdd: (r: Row) => Promise<void> }) {
   const [sid, setSid] = useState<number>(0)
   const next = Math.max(0, ...bundle.legs.filter(l => l.quoteOptionId === optionId).map(l => l.seqNo)) + 1
   return (
     <div className="row gap add-leg">
       <select value={sid} onChange={e => setSid(Number(e.target.value))}>
-        <option value={0}>Add a service leg…</option>
-        {services.filter(s => s.isActive).map(s => <option key={s.serviceTypeId} value={s.serviceTypeId!}>{s.serviceName}</option>)}
+        <option value={0}>{setup.isFreight ? 'Add a service leg…' : 'Add a service…'}</option>
+        {setup.services.map(s => <option key={s.serviceTypeId} value={s.serviceTypeId!}>{s.serviceName}</option>)}
       </select>
       <button className="btn small" disabled={!sid} onClick={() => onAdd({ quoteOptionId: optionId, serviceTypeId: sid, seqNo: next, issueHouseDoc: false })}>Add</button>
     </div>

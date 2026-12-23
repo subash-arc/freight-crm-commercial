@@ -33,6 +33,7 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
             c.In("p_text", string.IsNullOrWhiteSpace(f.Text) ? null : f.Text.Trim());
             c.In("p_from_date", f.FromDate);
             c.In("p_to_date", f.ToDate);
+            c.In("p_quotation_type_id", f.QuotationTypeId);
         }, ct);
 
     public async Task<QuoteVersionBundle?> GetVersionBundleAsync(long versionId, CancellationToken ct = default)

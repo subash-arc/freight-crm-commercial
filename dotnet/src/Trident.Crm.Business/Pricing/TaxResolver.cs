@@ -31,12 +31,14 @@ public static class TaxResolver
 
     /// <summary>
     /// Place of supply for a leg: freight that crosses a border (or a mode that is international by nature) is
-    /// INTERNATIONAL; clearance, warehousing, documentation and domestic trucking are LOCAL.
+    /// INTERNATIONAL; clearance, warehousing, documentation and trucking are LOCAL,
+    /// and so is every mode on a DOMESTIC quote (a courier delivery inside the country, for example).
     /// </summary>
-    public static string PlaceOfSupply(string modeGroup, long? originCountryId, long? destinationCountryId)
+    public static string PlaceOfSupply(string modeGroup, string? direction, long? originCountryId, long? destinationCountryId)
     {
         if (originCountryId is not null && destinationCountryId is not null && originCountryId != destinationCountryId)
             return International;
+        if (direction == "DOMESTIC") return Local;
         return modeGroup switch
         {
             "AIR" or "OCEAN" or "RAIL" or "COURIER" => International,
