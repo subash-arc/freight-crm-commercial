@@ -16,6 +16,8 @@ public sealed class ContractRateMatch
     public string ChargeCode { get; set; } = "";
     public string ChargeName { get; set; } = "";
     public string ChargeCategory { get; set; } = "";
+    public string? ChargeSide { get; set; }
+    public string? Description { get; set; }
     public string Basis { get; set; } = "";
     public decimal Rate { get; set; }
     public long CurrencyId { get; set; }
@@ -51,6 +53,11 @@ public sealed class InboundRateRow
     public string? EquipmentCode { get; set; }
     public string? WeightBreak { get; set; }
     public string? ChargeCode { get; set; }
+    /// <summary>ORIGIN or DESTINATION, for charges raised at both ends (terminal handling).</summary>
+    public string? ChargeSide { get; set; }
+    public string? Description { get; set; }
+    /// <summary>One value for the unit: an equipment code (40HC, 20GP, 3T) or a basis (KG, PER_BL). Fills EquipmentCode and Basis.</summary>
+    public string? Uom { get; set; }
     public string? Basis { get; set; }
     public decimal? Rate { get; set; }
     public string? CurrencyCode { get; set; }

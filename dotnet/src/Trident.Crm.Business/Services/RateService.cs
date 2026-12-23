@@ -2,10 +2,12 @@ using System.Text.Json;
 using ClosedXML.Excel;
 using Trident.Crm.Business.Common;
 using Trident.Crm.Business.Events;
+using Trident.Crm.Business.Pricing;
 using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Common;
 using Trident.Crm.Models.Dtos;
+using Trident.Crm.Models.MasterData;
 using Trident.Crm.Models.Parties;
 using Trident.Crm.Models.Rates;
 
@@ -25,12 +27,13 @@ public sealed class RateService(
     ICrudRepository<RateMappingTemplate> templates,
     ICrudRepository<Contract> contracts,
     ICrudRepository<Party> parties,
+    ReferenceData refData,
     IEventPublisher events)
 {
     /// <summary>Column names accepted in an upload when the vendor has no mapping template.</summary>
     public static readonly string[] Fields =
-        ["SERVICE_CODE", "ORIGIN_CODE", "DESTINATION_CODE", "EQUIPMENT_CODE", "WEIGHT_BREAK", "CHARGE_CODE", "BASIS",
-         "RATE", "CURRENCY_CODE", "MIN_AMOUNT", "VALID_FROM", "VALID_TO", "TRANSIT_DAYS"];
+        ["SERVICE_CODE", "ORIGIN_CODE", "DESTINATION_CODE", "CHARGE_CODE", "CHARGE_SIDE", "DESCRIPTION", "UOM", "EQUIPMENT_CODE", "BASIS",
+         "WEIGHT_BREAK", "RATE", "CURRENCY_CODE", "MIN_AMOUNT", "VALID_FROM", "VALID_TO", "TRANSIT_DAYS"];
 
     public Task<List<ContractRateMatch>> FindAsync(RateSearchRequest req, CancellationToken ct = default) => rates.FindContractRatesAsync(req, ct);
 
@@ -58,7 +61,8 @@ public sealed class RateService(
                 {
                     ServiceCode = S("SERVICE_CODE"),
                     OriginCode = S("ORIGIN_CODE"), DestinationCode = S("DESTINATION_CODE"), EquipmentCode = S("EQUIPMENT_CODE"),
-                    WeightBreak = S("WEIGHT_BREAK"), ChargeCode = S("CHARGE_CODE"), Basis = S("BASIS"), Rate = D("RATE"),
+                    WeightBreak = S("WEIGHT_BREAK"), ChargeCode = S("CHARGE_CODE"), ChargeSide = S("CHARGE_SIDE"),
+                    Description = S("DESCRIPTION"), Uom = S("UOM"), Basis = S("BASIS"), Rate = D("RATE"),
                     CurrencyCode = S("CURRENCY_CODE"), MinAmount = D("MIN_AMOUNT"), ValidFrom = T("VALID_FROM"), ValidTo = T("VALID_TO"),
                     TransitDays = (int?)D("TRANSIT_DAYS")
                 });
@@ -85,6 +89,7 @@ public sealed class RateService(
         long? templateId, string? sourceRef, List<InboundRateRow> parsed, List<string> raw, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
+        var equipment = await refData.AllAsync<EquipmentType>(ct);
         return await db.InTransactionAsync(async () =>
         {
             var batch = await batches.SaveAsync(new RateImportBatch
@@ -98,15 +103,18 @@ public sealed class RateService(
             for (var i = 0; i < parsed.Count; i++)
             {
                 var p = parsed[i];
-                var problem = p.Rate is null ? "Rate missing" : p.ChargeCode is null ? "Charge code missing"
+                var unit = string.IsNullOrWhiteSpace(p.Uom) ? null : ChargeUnits.Parse(p.Uom, equipment);
+                var problem = !string.IsNullOrWhiteSpace(p.Uom) && unit is null ? $"Unknown unit {p.Uom}" : p.Rate is null ? "Rate missing" : p.ChargeCode is null ? "Charge code missing"
                     : p.CurrencyCode is null ? "Currency missing" : p.ServiceCode is null ? "Service missing" : null;
                 if (problem is not null) errors++;
                 await rows.SaveAsync(new RateImportRow
                 {
                     RateImportBatchId = batch.RateImportBatchId!.Value, RowNo = i + 1, RawDataJson = raw.ElementAtOrDefault(i),
                     ServiceCode = p.ServiceCode?.ToUpperInvariant(), OriginCode = p.OriginCode?.ToUpperInvariant(),
-                    DestinationCode = p.DestinationCode?.ToUpperInvariant(), EquipmentCode = p.EquipmentCode?.ToUpperInvariant(),
-                    WeightBreak = p.WeightBreak, ChargeCode = p.ChargeCode?.ToUpperInvariant(), Basis = p.Basis?.ToUpperInvariant(),
+                    DestinationCode = p.DestinationCode?.ToUpperInvariant(), EquipmentCode = (unit?.EquipmentCode ?? p.EquipmentCode)?.ToUpperInvariant(),
+                    WeightBreak = p.WeightBreak, ChargeCode = p.ChargeCode?.ToUpperInvariant(),
+                    ChargeSide = Cut(p.ChargeSide?.Trim().ToUpperInvariant(), 20), Description = Cut(p.Description, 300),
+                    Basis = (unit?.Basis ?? p.Basis)?.ToUpperInvariant(),
                     Rate = p.Rate, CurrencyCode = p.CurrencyCode?.ToUpperInvariant(), MinAmount = p.MinAmount,
                     ValidFrom = p.ValidFrom, ValidTo = p.ValidTo, TransitDays = p.TransitDays,
                     RowStatus = problem is null ? "VALID" : "ERROR", ErrorText = problem
@@ -167,6 +175,8 @@ public sealed class RateService(
         }
         return map;
     }
+
+    private static string? Cut(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
 
     private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

@@ -18,6 +18,8 @@ public partial class RateImportRow : AuditedEntity
     [MaxLength(10)] public string? EquipmentCode { get; set; }
     [MaxLength(10)] public string? WeightBreak { get; set; }
     [MaxLength(20)] public string? ChargeCode { get; set; }
+    [MaxLength(20)] public string? ChargeSide { get; set; }
+    [MaxLength(300)] public string? Description { get; set; }
     [MaxLength(30)] public string? Basis { get; set; }
     public decimal? Rate { get; set; }
     [MaxLength(3)] public string? CurrencyCode { get; set; }

@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Trident.Crm.Business.Common;
+using Trident.Crm.Business.Pricing;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Common;
 using Trident.Crm.Models.MasterData;
@@ -104,8 +105,25 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
     {
         var code = (await refData.AllAsync<ChargeCode>(ct)).FirstOrDefault(x => x.ChargeCodeId == c.ChargeCodeId)
                    ?? throw new BusinessRuleException("Unknown charge code.");
-        if (string.IsNullOrEmpty(c.Basis)) c.Basis = code.DefaultBasis;
-        if (string.IsNullOrEmpty(c.ChargeCategory)) c.ChargeCategory = code.ChargeCategory;
+        if (c.QuoteChargeId is null && !code.IsActive)
+            throw new BusinessRuleException($"Charge code {code.Code} is no longer in use.");
+        if (code.IsSideRequired && string.IsNullOrEmpty(c.ChargeSide))
+            throw new BusinessRuleException($"{code.ChargeName}: choose origin or destination.");
+
+        if (c.EquipmentTypeId is { } sizeId)
+        {
+            var size = (await refData.AllAsync<EquipmentType>(ct)).FirstOrDefault(e => e.EquipmentTypeId == sizeId)
+                       ?? throw new BusinessRuleException("Unknown container or truck size.");
+            var sizeBasis = ChargeUnits.BasisFor(size)
+                            ?? throw new BusinessRuleException($"{size.EquipmentCode} cannot be used as a charge unit.");
+            if (string.IsNullOrEmpty(c.Basis)) c.Basis = sizeBasis;
+            if (c.Basis != sizeBasis) throw new BusinessRuleException($"A size ({size.EquipmentCode}) goes with the unit {sizeBasis}, not {c.Basis}.");
+        }
+        if (string.IsNullOrEmpty(c.Basis)) c.Basis = code.DefaultBasis ?? await ServiceBasisAsync(c.QuoteLegId, ct);
+
+        // origin and destination charges follow the side chosen on the line; the rest take the code's category
+        if (!string.IsNullOrEmpty(c.ChargeSide) && code.ChargeCategory is "ORIGIN" or "DESTINATION") c.ChargeCategory = c.ChargeSide;
+        else if (string.IsNullOrEmpty(c.ChargeCategory)) c.ChargeCategory = code.ChargeCategory;
         // a new line takes the charge code's billing behaviour unless the user picked a non-default one
         if (string.IsNullOrEmpty(c.BillingBehaviour) || (c.QuoteChargeId is null && c.BillingBehaviour == BillingBehaviour.Margin))
             c.BillingBehaviour = code.DefaultBilling;
@@ -116,5 +134,14 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
             c.SellRate = c.BuyRate;              // at cost: sell what we pay
             c.SellCurrencyId = c.BuyCurrencyId ?? c.SellCurrencyId;
         }
+    }
+
+    /// <summary>The usual unit of the leg's service (container for FCL, W/M for LCL, chargeable kg for air...).</summary>
+    private async Task<string> ServiceBasisAsync(long legId, CancellationToken ct)
+    {
+        var leg = await sp.GetRequiredService<ICrudRepository<QuoteLeg>>().GetAsync(legId, ct)
+                  ?? throw new NotFoundException("Service leg not found.");
+        var types = await refData.ServiceTypesAsync(ct);
+        return types.TryGetValue(leg.ServiceTypeId, out var st) && st.DefaultBasis is { } basis ? basis : ChargeUnits.DefaultBasis;
     }
 }

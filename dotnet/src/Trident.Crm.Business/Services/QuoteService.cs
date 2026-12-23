@@ -327,8 +327,7 @@ public sealed class QuoteService(
                     "PER_WM" => leg.ChargeableUom == "WM" ? leg.ChargeableQty : null,
                     "PER_KG" => kg > 0 ? kg : null,
                     "PER_CBM" => cbm > 0 ? Money.Round(cbm, 3) : null,
-                    "PER_CONTAINER" => containers > 0 ? containers : null,
-                    "PER_TRUCK" => trucks > 0 ? trucks : null,
+                    ChargeUnits.PerContainer or ChargeUnits.PerTruck => ChargeUnits.CountOnLeg(c, legEquipment, equipment),
                     _ => null
                 };
                 if (q is not null) c.Quantity = q.Value;

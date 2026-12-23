@@ -386,6 +386,30 @@
         "type": "decimal"
       },
       {
+        "name": "defaultBasis",
+        "label": "Default unit (UOM)",
+        "type": "string",
+        "maxLength": 30,
+        "options": [
+          "PER_SHIPMENT",
+          "PER_CONTAINER",
+          "PER_KG",
+          "PER_CHARGEABLE_KG",
+          "PER_CBM",
+          "PER_WM",
+          "PER_BL",
+          "PER_AWB",
+          "PER_TRUCK",
+          "PER_HS_LINE",
+          "PER_BOE",
+          "PER_PALLET",
+          "PER_DAY",
+          "PCT_OF_VALUE",
+          "PCT_OF_FREIGHT",
+          "LUMPSUM"
+        ]
+      },
+      {
         "name": "sortNo",
         "label": "Sort no",
         "type": "int",
@@ -768,10 +792,9 @@
       },
       {
         "name": "defaultBasis",
-        "label": "Default basis",
+        "label": "Default unit (UOM)",
         "type": "string",
         "maxLength": 30,
-        "required": true,
         "options": [
           "PER_SHIPMENT",
           "PER_CONTAINER",
@@ -790,6 +813,12 @@
           "PCT_OF_FREIGHT",
           "LUMPSUM"
         ]
+      },
+      {
+        "name": "isSideRequired",
+        "label": "Needs origin / destination",
+        "type": "bool",
+        "required": true
       },
       {
         "name": "chargeCategory",
@@ -3908,6 +3937,16 @@
         }
       },
       {
+        "name": "chargeSide",
+        "label": "Origin / destination",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "ORIGIN",
+          "DESTINATION"
+        ]
+      },
+      {
         "name": "description",
         "label": "Description",
         "type": "string",
@@ -3915,7 +3954,7 @@
       },
       {
         "name": "basis",
-        "label": "Basis",
+        "label": "UOM",
         "type": "string",
         "maxLength": 30,
         "required": true,
@@ -3937,6 +3976,16 @@
           "PCT_OF_FREIGHT",
           "LUMPSUM"
         ]
+      },
+      {
+        "name": "equipmentTypeId",
+        "label": "Container / truck size",
+        "type": "number",
+        "ref": {
+          "entity": "equipmentType",
+          "key": "equipmentTypeId",
+          "display": "equipmentName"
+        }
       },
       {
         "name": "quantity",
@@ -4916,6 +4965,18 @@
         "maxLength": 20
       },
       {
+        "name": "chargeSide",
+        "label": "Origin / destination",
+        "type": "string",
+        "maxLength": 20
+      },
+      {
+        "name": "description",
+        "label": "Description",
+        "type": "string",
+        "maxLength": 300
+      },
+      {
         "name": "basis",
         "label": "Basis",
         "type": "string",
@@ -5027,7 +5088,7 @@
       },
       {
         "name": "equipmentTypeId",
-        "label": "Equipment type",
+        "label": "Container / truck size",
         "type": "number",
         "ref": {
           "entity": "equipmentType",
@@ -5053,8 +5114,24 @@
         }
       },
       {
+        "name": "chargeSide",
+        "label": "Origin / destination",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "ORIGIN",
+          "DESTINATION"
+        ]
+      },
+      {
+        "name": "description",
+        "label": "Description",
+        "type": "string",
+        "maxLength": 300
+      },
+      {
         "name": "basis",
-        "label": "Basis",
+        "label": "UOM",
         "type": "string",
         "maxLength": 30,
         "required": true,
@@ -5244,8 +5321,18 @@
         }
       },
       {
+        "name": "chargeSide",
+        "label": "Origin / destination",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "ORIGIN",
+          "DESTINATION"
+        ]
+      },
+      {
         "name": "basis",
-        "label": "Basis",
+        "label": "UOM",
         "type": "string",
         "maxLength": 30,
         "required": true,
@@ -5267,6 +5354,16 @@
           "PCT_OF_FREIGHT",
           "LUMPSUM"
         ]
+      },
+      {
+        "name": "equipmentTypeId",
+        "label": "Container / truck size",
+        "type": "number",
+        "ref": {
+          "entity": "equipmentType",
+          "key": "equipmentTypeId",
+          "display": "equipmentName"
+        }
       },
       {
         "name": "rate",

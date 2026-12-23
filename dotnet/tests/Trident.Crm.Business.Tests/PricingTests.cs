@@ -1,5 +1,6 @@
 using Trident.Crm.Business.Pricing;
 using Trident.Crm.Models.Dtos;
+using Trident.Crm.Models.MasterData;
 using Trident.Crm.Models.Quotes;
 
 namespace Trident.Crm.Business.Tests;
@@ -40,6 +41,55 @@ public class ChargeableWeightTests
         // 120 × 100 × 150 cm = 1.8 m³ × 4 pallets
         Assert.Equal(7.2m, ChargeableWeightCalculator.LineVolumeCbm(null, 120, 100, 150, 4));
     }
+}
+
+public class ChargeUnitTests
+{
+    private static readonly EquipmentType[] Types =
+    [
+        new() { EquipmentTypeId = 1, EquipmentCode = "20GP", EquipmentClass = "CONTAINER" },
+        new() { EquipmentTypeId = 2, EquipmentCode = "40HC", EquipmentClass = "CONTAINER" },
+        new() { EquipmentTypeId = 3, EquipmentCode = "3T", EquipmentClass = "TRUCK" }
+    ];
+    private static readonly Dictionary<long, EquipmentType> ById = Types.ToDictionary(t => t.EquipmentTypeId!.Value);
+    private static readonly LegEquipment[] TwoSizes =
+        [new() { EquipmentTypeId = 1, Quantity = 3 }, new() { EquipmentTypeId = 2, Quantity = 2 }];
+
+    private static decimal? Count(string basis, long? size, params LegEquipment[] leg) =>
+        ChargeUnits.CountOnLeg(new QuoteCharge { Basis = basis, EquipmentTypeId = size }, leg, ById);
+
+    [Fact]
+    public void Each_container_size_counts_only_its_own_boxes()
+    {
+        Assert.Equal(3, Count("PER_CONTAINER", 1, TwoSizes));
+        Assert.Equal(2, Count("PER_CONTAINER", 2, TwoSizes));
+    }
+
+    [Fact]
+    public void Without_a_size_every_container_counts() => Assert.Equal(5, Count("PER_CONTAINER", null, TwoSizes));
+
+    [Fact]
+    public void A_size_that_is_not_on_the_leg_counts_zero() => Assert.Equal(0, Count("PER_CONTAINER", 2, TwoSizes[0]));
+
+    [Fact]
+    public void Typed_quantity_is_kept_when_the_leg_lists_no_such_equipment()
+    {
+        Assert.Null(Count("PER_TRUCK", 3, TwoSizes));
+        Assert.Null(Count("PER_CONTAINER", 2));
+    }
+
+    [Theory]
+    [InlineData("40hc", "40HC", "PER_CONTAINER")]
+    [InlineData("3T", "3T", "PER_TRUCK")]
+    [InlineData("kg", null, "PER_KG")]
+    [InlineData("PER_BL", null, "PER_BL")]
+    [InlineData("chargeable kg", null, "PER_CHARGEABLE_KG")]
+    [InlineData("PCT_OF_VALUE", null, "PCT_OF_VALUE")]
+    public void Rate_sheet_unit_is_a_size_or_a_basis(string uom, string? equipment, string basis) =>
+        Assert.Equal((equipment, basis), ChargeUnits.Parse(uom, Types));
+
+    [Fact]
+    public void Unknown_unit_is_not_guessed() => Assert.Null(ChargeUnits.Parse("45XX", Types));
 }
 
 public class QuoteCalculatorTests

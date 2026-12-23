@@ -11,6 +11,7 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 |---|---|---|
 | 1 | `CRM_01_install.sql` | Pre-checks, then 59 tables, foreign keys with indexes, and 7 packages. Ends by listing counts (59 tables, 7 packages, 7 bodies) and any invalid objects (expect none). |
 | 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms. Also sample users and parties for testing. |
+| Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Undo | `CRM_99_rollback.sql` | Drops only the 59 tables and 7 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
@@ -20,7 +21,7 @@ already exists. The scripts create no users, grants, synonyms or triggers and ne
 
 ## Changing the schema
 
-Edit the source files, then rebuild the three scripts and commit sources and outputs together:
+Edit the source files, then rebuild the run scripts and commit sources and outputs together:
 
 ```bash
 python db/tools/build_install.py
@@ -32,6 +33,7 @@ python db/tools/build_install.py
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
+| `upgrades/*.sql` | Changes for a database that is already installed |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 
 The build fails if any name is longer than 30 characters (the 12c limit). The schema is already deployed, so a change to
@@ -49,6 +51,33 @@ an existing table needs its own ALTER script rather than a re-run of the install
 | Integration | `CRM_INTEGRATION_PKG` | WEBHOOK_SUBSCRIPTION, WEBHOOK_EVENT (outbox), WEBHOOK_DELIVERY, INBOUND_MESSAGE |
 
 Every table has a `<TABLE>_ID` identity key and the audit columns `CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION`.
+
+## Charge codes
+
+A charge code says only what the money is for. Everything else is a parameter on the line, so new sizes or modes need no new code:
+
+| Question | Where it is held |
+|---|---|
+| Which mode? | The leg's service (air, FCL, LCL, road, rail, courier) |
+| Which size or unit? | UOM: `BASIS`, plus `EQUIPMENT_TYPE_ID` for a container or truck size (40HC = `PER_CONTAINER` + 40HC) |
+| Origin or destination? | `CHARGE_SIDE`; required when the code has `IS_SIDE_REQUIRED = 1` |
+| Which exact fee? | `DESCRIPTION` (for example "Telex release" on `DOC`) |
+
+When the unit is left empty, the code's `DEFAULT_BASIS` applies, then the service's `DEFAULT_BASIS`.
+
+| Code | Name | Replaces |
+|---|---|---|
+| FRT | Freight | OFRT, LCLFRT, AFRT, TRUCK, RAILFRT, CRFRT |
+| FUEL | Fuel / bunker surcharge | FSC, BAF |
+| SEC | Security surcharge | SSC, ISPS |
+| SURCH | Other surcharge | CAF, PSS, BORDER |
+| THC | Terminal handling | THC-O, THC-D |
+| PORT | Port and gate charges | PORT-HDL, TOKEN |
+| DOC | Documentation fee | DOC, BL-FEE, AWB-FEE, BL-AMEND, TELEX-REL |
+| CLR | Customs clearance fee | CLR-FEE, CLR-HSL |
+| GOV | Customs and authority fees | BOE, PERMIT |
+| STOR | Storage | WH-STOR |
+| DO, INSP, DUTY, IMP-VAT, INS, ADMIN | unchanged | |
 
 ## Procedure conventions
 
