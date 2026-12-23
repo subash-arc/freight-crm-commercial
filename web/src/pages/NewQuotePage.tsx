@@ -72,7 +72,7 @@ export default function NewQuotePage() {
 
   return (
     <>
-      <div className="page-head"><h2>New quote</h2></div>
+      <div className="page-head"><h2>New quotation</h2></div>
       <Section title="Quotation type">
         <div className="chips">
           {types.types.map(t => (

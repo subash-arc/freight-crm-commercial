@@ -22,7 +22,7 @@ export default function QuotesPage() {
   return (
     <>
       <div className="page-head">
-        <h2>Quotes</h2>
+        <h2>Quotations</h2>
         <div className="row gap">
           <input placeholder="Quote no, customer or reference" value={text} onChange={e => setText(e.target.value)} />
           <select aria-label="Quotation type" value={typeId} onChange={e => setTypeId(e.target.value)}>
@@ -32,7 +32,7 @@ export default function QuotesPage() {
           <select value={status} onChange={e => setStatus(e.target.value)}>
             {STATUSES.map(s => <option key={s} value={s}>{s ? s.replace(/_/g, ' ').toLowerCase() : 'All statuses'}</option>)}
           </select>
-          <Link className="btn primary" to="/quotes/new">New quote</Link>
+          <Link className="btn primary" to="/quotes/new">New quotation</Link>
         </div>
       </div>
       <ErrorBox error={q.error} />
@@ -47,12 +47,12 @@ export default function QuotesPage() {
               <td>{types.of(r.quotationTypeId).isFreight ? r.direction.replace('_', ' ').toLowerCase() : ''}</td>
               <td><Badge value={r.headerStatus} /></td>
               <td>{r.versionNo ? <>v{r.versionNo} <Badge value={r.versionStatus} /></> : null}</td>
-              <td>{fmt.date(r.validTo)}</td>
+              <td className="date">{fmt.date(r.validTo)}</td>
               <td className="num">{fmt.money(r.totalSellQuoteCcy, r.quoteCurrencyCode)}</td>
               <td className="num">{fmt.pct(r.marginPct)}</td><td>{r.ownerName}</td>
             </tr>
           ))}
-          {q.data?.length === 0 && <tr><td colSpan={11} className="muted">No quotes yet.</td></tr>}
+          {q.data?.length === 0 && <tr><td colSpan={11} className="muted">No quotations yet.</td></tr>}
         </tbody>
       </table>
     </>
