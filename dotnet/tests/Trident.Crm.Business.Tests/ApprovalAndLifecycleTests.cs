@@ -4,6 +4,7 @@ using Trident.Crm.Business.Pricing;
 using Trident.Crm.Business.Services;
 using Trident.Crm.Models.Common;
 using Trident.Crm.Models.MasterData;
+using Trident.Crm.Models.Quotes;
 
 namespace Trident.Crm.Business.Tests;
 
@@ -96,11 +97,64 @@ public class LifecycleTests
     [InlineData(VersionStatus.Accepted, VersionStatus.Declined, false)]
     public void Version_transitions(string from, string to, bool allowed) => Assert.Equal(allowed, QuoteLifecycle.CanMove(from, to));
 
+    [Theory]
+    [InlineData(HeaderStatus.InPreparation, HeaderStatus.Quoted)] // first offer, and also after expiry, withdrawal or reopening
+    [InlineData(HeaderStatus.Quoted, HeaderStatus.Quoted)]
+    [InlineData(HeaderStatus.Negotiating, HeaderStatus.Negotiating)]
+    public void Sending_makes_a_quote_quoted_unless_it_is_being_negotiated(string before, string after) =>
+        Assert.Equal(after, QuoteLifecycle.HeaderStatusAfterSend(before));
+
+    [Theory]
+    [InlineData(VersionStatus.Sent, true)]
+    [InlineData(VersionStatus.Expired, true)]
+    [InlineData(VersionStatus.Superseded, true)]
+    [InlineData(VersionStatus.Withdrawn, true)]
+    [InlineData(VersionStatus.Draft, false)]
+    [InlineData(VersionStatus.PendingApproval, false)]
+    [InlineData(VersionStatus.Accepted, false)]
+    public void Versions_that_can_be_revised(string status, bool allowed) => Assert.Equal(allowed, QuoteLifecycle.CanRevise(status));
+
     [Fact]
-    public void First_send_is_quoted_later_sends_are_negotiating()
+    public void An_expired_quote_is_still_open()
     {
-        Assert.Equal(HeaderStatus.Quoted, QuoteLifecycle.HeaderStatusAfterSend(1));
-        Assert.Equal(HeaderStatus.Negotiating, QuoteLifecycle.HeaderStatusAfterSend(3));
+        Assert.DoesNotContain(HeaderStatus.Expired, HeaderStatus.Closed);
+        Assert.Contains(HeaderStatus.Lost, HeaderStatus.Closed);
+    }
+
+    private static QuoteVersion V(int no, string status) => new() { QuoteVersionId = no * 10, VersionNo = no, VersionStatus = status };
+
+    [Fact]
+    public void Discarding_a_revision_goes_back_to_the_offer_with_the_customer()
+    {
+        Assert.Equal((10L, HeaderStatus.Quoted), Back(V(1, VersionStatus.Sent)));
+        Assert.Equal((10L, HeaderStatus.Negotiating), Back(V(1, VersionStatus.Countered)));
+        Assert.Equal((20L, HeaderStatus.Negotiating), Back(V(1, VersionStatus.Superseded), V(2, VersionStatus.Sent)));
+    }
+
+    [Fact]
+    public void Discarding_a_revision_of_an_expired_offer_leaves_the_quote_expired() =>
+        Assert.Equal((20L, HeaderStatus.Expired), Back(V(1, VersionStatus.Expired), V(2, VersionStatus.Expired)));
+
+    [Fact]
+    public void The_only_version_cannot_be_discarded()
+    {
+        Assert.Null(QuoteLifecycle.AfterDiscard([]));
+        Assert.Null(QuoteLifecycle.AfterDiscard([V(1, VersionStatus.Withdrawn)]));
+    }
+
+    private static (long, string) Back(params QuoteVersion[] others)
+    {
+        var (version, status) = QuoteLifecycle.AfterDiscard(others)!.Value;
+        return (version.QuoteVersionId!.Value, status);
+    }
+
+    [Fact]
+    public void Reopening_counts_ninety_days_from_the_last_time_the_quote_was_closed()
+    {
+        QuoteStatusHistory At(string to, int month, string level = "HEADER") => new() { StatusLevel = level, ToStatus = to, ChangedAt = new DateTime(2026, month, 1, 15, 0, 0) };
+        QuoteStatusHistory[] log = [At(HeaderStatus.Lost, 1), At(HeaderStatus.InPreparation, 2), At(HeaderStatus.Lost, 3), At(HeaderStatus.Lost, 6, "VERSION")];
+        Assert.Equal(new DateTime(2026, 5, 30), QuoteLifecycle.ReopenUntil(HeaderStatus.Lost, log));
+        Assert.Null(QuoteLifecycle.ReopenUntil(HeaderStatus.Won, log));
     }
 }
 

@@ -84,12 +84,14 @@ public sealed class QuoteService(
         var (user, header) = await access.RequireAsync(headerId, AppFunctions.Quote, PermissionAction.View, ct);
         var all = await versions.ListAsync(headerId, ct: ct);
         if (!user.Can(AppFunctions.QuoteCost, PermissionAction.View, header.LegalEntityId)) all.ForEach(QuotePermissions.HideCost);
+        var log = await history.ListAsync(headerId, ct: ct);
         return new QuoteDetail
         {
             Header = header,
             Rights = QuotePermissions.RightsOn(user, header, await access.TeamAsync(user, ct)),
             Versions = all,
-            History = await history.ListAsync(headerId, ct: ct)
+            History = log,
+            ReopenUntil = QuoteLifecycle.ReopenUntil(header.HeaderStatus, log)
         };
     }
 
@@ -206,7 +208,7 @@ public sealed class QuoteService(
             }
 
             await quotes.SetHeaderStatusAsync(header.QuoteHeaderId.Value, HeaderStatus.InPreparation, versionId, null,
-                null, null, null, null,
+                null, null, null, null, null,
                 template is null ? "Quote created" : $"Quote created from template '{template.Template.TemplateName}'", user.UserId, ct);
             await events.PublishAsync(CrmEvents.QuoteCreated, Aggregate, header.QuoteHeaderId.Value,
                 new { header.QuoteHeaderId, header.QuoteNo, header.CustomerId, header.LegalEntityId, header.OpportunityId, versionId, req.QuoteTemplateId, quotationType = setup.Type.TypeCode },
@@ -308,6 +310,15 @@ public sealed class QuoteService(
         var (user, current) = await access.RequireAsync(header.QuoteHeaderId ?? 0, AppFunctions.Quote, PermissionAction.Edit, ct);
         if (HeaderStatus.Closed.Contains(current.HeaderStatus) || current.HeaderStatus == HeaderStatus.Won)
             throw new BusinessRuleException($"Quote {current.QuoteNo} is {QuoteLifecycle.Label(current.HeaderStatus)} and can no longer be edited.");
+        if ((header.CustomerId != current.CustomerId || header.QuoteType != current.QuoteType || header.Direction != current.Direction)
+            && (await versions.ListAsync(current.QuoteHeaderId!.Value, ct: ct)).Any(v => v.IsFrozen))
+            throw new BusinessRuleException("The customer, pricing basis and direction are fixed once a version was sent.");
+        if (header.ContactId is { } contactId && (contactId != current.ContactId || header.CustomerId != current.CustomerId)
+            && (await refData.ChildrenAsync<Contact>(header.CustomerId, ct)).All(c => c.ContactId != contactId))
+            throw new BusinessRuleException("This contact belongs to another customer.");
+        if (header.BranchId is { } branchId && branchId != current.BranchId
+            && (await refData.AllAsync<Branch>(ct)).All(b => b.BranchId != branchId || b.LegalEntityId != current.LegalEntityId))
+            throw new BusinessRuleException("This branch belongs to another legal entity.");
         header.QuoteNo = current.QuoteNo;           // never renumbered
         header.LegalEntityId = current.LegalEntityId; // the issuing entity is fixed at creation
         header.OwnerUserId = current.OwnerUserId;
@@ -570,11 +581,7 @@ public sealed class QuoteService(
         {
             var v = await RequireVersionAsync(versionId, ct);
             QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Draft);
-            foreach (var a in (await approvals.ListAsync(versionId, ct: ct)).Where(a => a.Decision == ApprovalDecision.Pending))
-            {
-                a.Decision = ApprovalDecision.Cancelled;
-                await approvals.SaveAsync(a, user.UserId, ct);
-            }
+            await CancelOpenApprovalsAsync(versionId, user.UserId, ct);
             await quotes.SetVersionStatusAsync(versionId, VersionStatus.Draft, ApprovalStatus.NotSubmitted, null, "Reopened for editing", user.UserId, ct);
         }, ct);
     }
@@ -591,6 +598,9 @@ public sealed class QuoteService(
             if (v.ValidTo < clock.Today) throw new BusinessRuleException("The validity date has passed. Reopen the version and extend it.");
             var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
 
+            var customer = await parties.GetAsync(header.CustomerId, ct);
+            if (customer?.PartyStatus == "BLOCKED") throw new BusinessRuleException($"{customer.PartyName} is blocked.");
+
             // the customer holds one live version at a time
             foreach (var other in (await versions.ListAsync(v.QuoteHeaderId, ct: ct))
                          .Where(o => o.QuoteVersionId != versionId && VersionStatus.Live.Contains(o.VersionStatus)))
@@ -598,8 +608,8 @@ public sealed class QuoteService(
                     $"Superseded by v{v.VersionNo}", user.UserId, ct);
 
             await quotes.SetVersionStatusAsync(versionId, VersionStatus.Sent, null, req.SentTo, req.Remarks, user.UserId, ct);
-            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, QuoteLifecycle.HeaderStatusAfterSend(v.VersionNo),
-                versionId, null, null, null, null, null, $"v{v.VersionNo} sent", user.UserId, ct);
+            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, QuoteLifecycle.HeaderStatusAfterSend(header.HeaderStatus),
+                versionId, null, null, null, null, null, null, $"v{v.VersionNo} sent", user.UserId, ct);
             await events.PublishAsync(CrmEvents.VersionSent, Aggregate, header.QuoteHeaderId.Value,
                 new { header.QuoteNo, versionId, v.VersionNo, req.SentTo, v.ValidTo, v.TotalSellQuoteCcy, v.QuoteCurrencyId },
                 user.UserId, ct);
@@ -632,8 +642,9 @@ public sealed class QuoteService(
                         AcceptanceChannel = req.AcceptanceChannel, CustomerPoRef = req.CustomerPoRef,
                         AcceptedAt = clock.Now, Remarks = req.Remarks
                     }, user.UserId, ct);
+                    await WithdrawUnsentAsync(headerId, $"v{v.VersionNo} was accepted", user.UserId, ct);
                     await quotes.SetVersionStatusAsync(versionId, VersionStatus.Accepted, null, null, req.Remarks, user.UserId, ct);
-                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Won, versionId, versionId, null, null, null, null,
+                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Won, versionId, versionId, null, null, null, null, null,
                         $"v{v.VersionNo} accepted", user.UserId, ct);
                     await events.PublishAsync(CrmEvents.QuoteAccepted, Aggregate, headerId,
                         new { header.QuoteNo, header.CustomerId, versionId, v.VersionNo, optionId, req.CustomerPoRef, header.QuoteType },
@@ -642,16 +653,18 @@ public sealed class QuoteService(
                 }
                 case VersionStatus.Declined:
                     QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Declined);
+                    RequireReason(req.LostReason, LostReason.All);
+                    await WithdrawUnsentAsync(headerId, $"v{v.VersionNo} was declined", user.UserId, ct);
                     await quotes.SetVersionStatusAsync(versionId, VersionStatus.Declined, null, null, req.Remarks, user.UserId, ct);
-                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Lost, null, null, req.LostReason ?? "OTHER", req.Remarks,
-                        req.CompetitorName, null, $"v{v.VersionNo} declined", user.UserId, ct);
+                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Lost, versionId, null, req.LostReason, req.Remarks,
+                        req.CompetitorName, null, null, $"v{v.VersionNo} declined", user.UserId, ct);
                     await events.PublishAsync(CrmEvents.QuoteLost, Aggregate, headerId,
                         new { header.QuoteNo, versionId, req.LostReason, req.CompetitorName }, user.UserId, ct);
                     break;
                 case VersionStatus.Countered:
                     QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Countered);
                     await quotes.SetVersionStatusAsync(versionId, VersionStatus.Countered, null, null, req.Remarks, user.UserId, ct);
-                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Negotiating, null, null, null, null, null, null,
+                    await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Negotiating, null, null, null, null, null, null, null,
                         $"Customer countered v{v.VersionNo}", user.UserId, ct);
                     await events.PublishAsync(CrmEvents.CustomerCountered, Aggregate, headerId,
                         new { header.QuoteNo, versionId, req.Remarks }, user.UserId, ct);
@@ -662,7 +675,10 @@ public sealed class QuoteService(
         }, ct);
     }
 
-    /// <summary>Start a new revision from a sent or countered version. Only one internal version may exist at a time.</summary>
+    /// <summary>
+    /// Start a new version from one that was sent, also when it has expired, was replaced or was taken back. Only one version may be
+    /// in preparation at a time.
+    /// </summary>
     public async Task<long> ReviseAsync(long versionId, ReviseRequest req, CancellationToken ct = default)
     {
         var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
@@ -670,47 +686,166 @@ public sealed class QuoteService(
         return await db.InTransactionAsync(async () =>
         {
             var v = await RequireVersionAsync(versionId, ct);
-            if (!VersionStatus.Live.Contains(v.VersionStatus))
-                throw new BusinessRuleException("Only a sent or countered version can be revised. Reopen a draft instead.");
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+            EnsureOpen(header);
+            if (!QuoteLifecycle.CanRevise(v.VersionStatus))
+                throw new BusinessRuleException($"A {QuoteLifecycle.Label(v.VersionStatus)} version is changed by reopening it, not by a revision.");
             var all = await versions.ListAsync(v.QuoteHeaderId, ct: ct);
             if (all.Any(o => VersionStatus.Internal.Contains(o.VersionStatus)))
                 throw new BusinessRuleException("A revision is already being prepared for this quote.");
 
-            var newId = await quotes.CloneVersionAsync(versionId, all.Max(o => o.VersionNo) + 1, req.Reason, user.UserId, ct);
-            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
-            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, HeaderStatus.Negotiating, newId, null,
-                null, null, null, null, $"Revision started: {req.Reason}", user.UserId, ct);
+            var newId = await CopyToDraftAsync(header, v, all, req.Reason, user.UserId, ct);
+            var withCustomer = all.Any(o => VersionStatus.Live.Contains(o.VersionStatus));
+            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, withCustomer ? HeaderStatus.Negotiating : HeaderStatus.InPreparation, newId, null,
+                null, null, null, null, null, Truncate($"Revision of v{v.VersionNo} started: {req.Reason}", 1000), user.UserId, ct);
             await events.PublishAsync(CrmEvents.VersionRevised, Aggregate, header.QuoteHeaderId.Value,
                 new { header.QuoteNo, fromVersionId = versionId, newVersionId = newId, req.Reason }, user.UserId, ct);
             return newId;
         }, ct);
     }
 
-    public async Task MarkLostAsync(long headerId, MarkLostRequest req, CancellationToken ct = default) =>
-        await CloseAsync(headerId, HeaderStatus.Lost, VersionStatus.Declined, req.LostReason, req.Remarks, req.CompetitorName, CrmEvents.QuoteLost, ct);
+    /// <summary>
+    /// Copies a version into the next draft. An offer that is no longer running starts today with the same number of days and today's
+    /// exchange rates; buy rates are copied as they are.
+    /// </summary>
+    private async Task<long> CopyToDraftAsync(QuoteHeader header, QuoteVersion source, List<QuoteVersion> all, string reason, long userId, CancellationToken ct)
+    {
+        var newId = await quotes.CloneVersionAsync(source.QuoteVersionId!.Value, all.Max(o => o.VersionNo) + 1, Truncate(reason, 500), userId, ct);
+        if (!VersionStatus.Live.Contains(source.VersionStatus) || source.ValidTo < clock.Today)
+        {
+            var entity = (await refData.AllAsync<LegalEntity>(ct)).First(e => e.LegalEntityId == header.LegalEntityId);
+            var draft = await RequireVersionAsync(newId, ct);
+            var days = (source.ValidTo - source.ValidFrom).Days;
+            (draft.ValidFrom, draft.ValidTo) = (clock.Today, clock.Today.AddDays(days));
+            draft.FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, userId, ct);
+            await versions.SaveAsync(draft, userId, ct);
+        }
+        // a version that was never priced has nothing to total yet; submitting calculates again and says what is missing
+        try { await RecalculateCoreAsync(newId, userId, ct); }
+        catch (BusinessRuleException) { }
+        return newId;
+    }
 
-    public async Task CancelAsync(long headerId, string? remarks, CancellationToken ct = default) =>
-        await CloseAsync(headerId, HeaderStatus.Cancelled, VersionStatus.Withdrawn, null, remarks, null, CrmEvents.QuoteCancelled, ct);
+    /// <summary>Take back an offer the customer has not answered. The quote goes on with the draft being prepared, or with a copy of the offer.</summary>
+    public async Task<long> WithdrawOfferAsync(long versionId, ReasonRequest req, CancellationToken ct = default)
+    {
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.QuoteReopen, PermissionAction.Edit, ct);
+        if (string.IsNullOrWhiteSpace(req.Reason)) throw new BusinessRuleException("Say why the offer is withdrawn.");
+        return await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            if (!VersionStatus.Live.Contains(v.VersionStatus)) throw new BusinessRuleException("Only an offer that is with the customer can be withdrawn.");
+            var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
+            var all = await versions.ListAsync(v.QuoteHeaderId, ct: ct);
+            await quotes.SetVersionStatusAsync(versionId, VersionStatus.Withdrawn, null, null, Truncate(req.Reason, 1000), user.UserId, ct);
+            var draftId = all.FirstOrDefault(o => VersionStatus.Internal.Contains(o.VersionStatus))?.QuoteVersionId
+                          ?? await CopyToDraftAsync(header, v, all, req.Reason, user.UserId, ct);
+            await quotes.SetHeaderStatusAsync(header.QuoteHeaderId!.Value, HeaderStatus.InPreparation, draftId, null, null, null, null, null, null,
+                Truncate($"v{v.VersionNo} withdrawn: {req.Reason}", 1000), user.UserId, ct);
+            await events.PublishAsync(CrmEvents.VersionWithdrawn, Aggregate, header.QuoteHeaderId.Value,
+                new { header.QuoteNo, header.CustomerId, versionId, v.VersionNo, req.Reason }, user.UserId, ct);
+            return draftId;
+        }, ct);
+    }
 
-    private async Task CloseAsync(long headerId, string headerStatus, string liveVersionStatus, string? reason, string? remarks,
+    /// <summary>Drop a version that was never sent and fall back to the offer before it. Its number is not used again.</summary>
+    public async Task<long> DiscardAsync(long versionId, CancellationToken ct = default)
+    {
+        var (user, _) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.Edit, ct);
+        return await db.InTransactionAsync(async () =>
+        {
+            var v = await RequireVersionAsync(versionId, ct);
+            if (!VersionStatus.Internal.Contains(v.VersionStatus)) throw new BusinessRuleException("Only a version that was never sent can be discarded.");
+            var others = (await versions.ListAsync(v.QuoteHeaderId, ct: ct)).Where(o => o.QuoteVersionId != versionId);
+            var (back, status) = QuoteLifecycle.AfterDiscard(others)
+                ?? throw new BusinessRuleException("There is no earlier offer to go back to. Cancel the quotation instead.");
+            await WithdrawUnsentAsync(v.QuoteHeaderId, "Discarded", user.UserId, ct);
+            await quotes.SetHeaderStatusAsync(v.QuoteHeaderId, status, back.QuoteVersionId, null, null, null, null, null, null,
+                $"v{v.VersionNo} discarded, back to v{back.VersionNo}", user.UserId, ct);
+            return back.QuoteVersionId!.Value;
+        }, ct);
+    }
+
+    public async Task MarkLostAsync(long headerId, MarkLostRequest req, CancellationToken ct = default)
+    {
+        RequireReason(req.LostReason, LostReason.All);
+        await CloseAsync(headerId, HeaderStatus.Lost, VersionStatus.Declined, req.LostReason, null, req.Remarks, req.CompetitorName, CrmEvents.QuoteLost, ct);
+    }
+
+    public async Task CancelAsync(long headerId, CancelRequest req, CancellationToken ct = default)
+    {
+        RequireReason(req.Reason, CancelReason.All);
+        await CloseAsync(headerId, HeaderStatus.Cancelled, VersionStatus.Withdrawn, null, req.Reason, req.Remarks, null, CrmEvents.QuoteCancelled, ct);
+    }
+
+    private async Task CloseAsync(long headerId, string headerStatus, string liveVersionStatus, string? lostReason, string? cancelReason, string? remarks,
         string? competitor, string eventType, CancellationToken ct)
     {
         var (user, _) = await access.RequireAsync(headerId, AppFunctions.QuoteClose, PermissionAction.Edit, ct);
         await db.InTransactionAsync(async () =>
         {
             var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException("Quote not found.");
-            if (HeaderStatus.Closed.Contains(header.HeaderStatus) || header.HeaderStatus == HeaderStatus.Won)
-                throw new BusinessRuleException($"Quote {header.QuoteNo} is already {QuoteLifecycle.Label(header.HeaderStatus)}.");
-            foreach (var v in await versions.ListAsync(headerId, ct: ct))
-            {
-                var target = VersionStatus.Live.Contains(v.VersionStatus) ? liveVersionStatus
-                    : VersionStatus.Internal.Contains(v.VersionStatus) ? VersionStatus.Withdrawn : null;
-                if (target is not null)
-                    await quotes.SetVersionStatusAsync(v.QuoteVersionId!.Value, target, null, null, remarks, user.UserId, ct);
-            }
-            await quotes.SetHeaderStatusAsync(headerId, headerStatus, null, null, reason, remarks, competitor, null, remarks, user.UserId, ct);
-            await events.PublishAsync(eventType, Aggregate, headerId, new { header.QuoteNo, reason, remarks, competitor }, user.UserId, ct);
+            EnsureOpen(header);
+            await WithdrawUnsentAsync(headerId, remarks, user.UserId, ct);
+            foreach (var v in (await versions.ListAsync(headerId, ct: ct)).Where(v => VersionStatus.Live.Contains(v.VersionStatus)))
+                await quotes.SetVersionStatusAsync(v.QuoteVersionId!.Value, liveVersionStatus, null, null, remarks, user.UserId, ct);
+            await quotes.SetHeaderStatusAsync(headerId, headerStatus, null, null, lostReason, remarks, competitor, cancelReason, null, remarks, user.UserId, ct);
+            await events.PublishAsync(eventType, Aggregate, headerId, new { header.QuoteNo, reason = lostReason ?? cancelReason, remarks, competitor }, user.UserId, ct);
         }, ct);
+    }
+
+    /// <summary>Continue a lost or cancelled quote with a new draft copied from the version it ended with.</summary>
+    public async Task<long> ReopenQuoteAsync(long headerId, ReasonRequest req, CancellationToken ct = default)
+    {
+        var (user, _) = await access.RequireAsync(headerId, AppFunctions.QuoteReopen, PermissionAction.Edit, ct);
+        if (string.IsNullOrWhiteSpace(req.Reason)) throw new BusinessRuleException("Say why the quotation is reopened.");
+        return await db.InTransactionAsync(async () =>
+        {
+            var header = await headers.GetAsync(headerId, ct) ?? throw new NotFoundException("Quote not found.");
+            var until = QuoteLifecycle.ReopenUntil(header.HeaderStatus, await history.ListAsync(headerId, ct: ct))
+                        ?? throw new BusinessRuleException("Only a lost or cancelled quotation can be reopened.");
+            if (until < clock.Today)
+                throw new BusinessRuleException($"This quotation was closed more than {QuoteLifecycle.ReopenDays} days ago. Create a new one.");
+            var all = await versions.ListAsync(headerId, ct: ct);
+            var last = all.FirstOrDefault(v => v.QuoteVersionId == header.CurrentVersionId) ?? all.MaxBy(v => v.VersionNo)!;
+            var newId = await CopyToDraftAsync(header, last, all, req.Reason, user.UserId, ct);
+            await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.InPreparation, newId, null, null, null, null, null, null,
+                Truncate($"Reopened: {req.Reason}", 1000), user.UserId, ct);
+            await events.PublishAsync(CrmEvents.QuoteReopened, Aggregate, headerId,
+                new { header.QuoteNo, fromStatus = header.HeaderStatus, newVersionId = newId, req.Reason }, user.UserId, ct);
+            return newId;
+        }, ct);
+    }
+
+    private static void EnsureOpen(QuoteHeader header)
+    {
+        if (HeaderStatus.Closed.Contains(header.HeaderStatus) || header.HeaderStatus == HeaderStatus.Won)
+            throw new BusinessRuleException($"Quote {header.QuoteNo} is already {QuoteLifecycle.Label(header.HeaderStatus)}.");
+    }
+
+    private static void RequireReason(string? reason, string[] allowed)
+    {
+        if (!allowed.Contains(reason)) throw new BusinessRuleException($"Choose a reason: {string.Join(", ", allowed.Select(QuoteLifecycle.Label))}.");
+    }
+
+    /// <summary>Ends whatever is still being prepared or approved, so that nobody goes on working on it.</summary>
+    private async Task WithdrawUnsentAsync(long headerId, string? remarks, long userId, CancellationToken ct)
+    {
+        foreach (var v in (await versions.ListAsync(headerId, ct: ct)).Where(v => VersionStatus.Internal.Contains(v.VersionStatus)))
+        {
+            await CancelOpenApprovalsAsync(v.QuoteVersionId!.Value, userId, ct);
+            await quotes.SetVersionStatusAsync(v.QuoteVersionId.Value, VersionStatus.Withdrawn,
+                v.VersionStatus == VersionStatus.PendingApproval ? ApprovalStatus.NotSubmitted : null, null, remarks, userId, ct);
+        }
+    }
+
+    private async Task CancelOpenApprovalsAsync(long versionId, long userId, CancellationToken ct)
+    {
+        foreach (var a in (await approvals.ListAsync(versionId, ct: ct)).Where(a => a.Decision == ApprovalDecision.Pending))
+        {
+            a.Decision = ApprovalDecision.Cancelled;
+            await approvals.SaveAsync(a, userId, ct);
+        }
     }
 
     /// <summary>
@@ -727,7 +862,7 @@ public sealed class QuoteService(
                 throw new BusinessRuleException("Only a won quote can be handed over to Operations.");
             var bundle = await quotes.GetVersionBundleAsync(header.ApprovedVersionId.Value, ct);
             var acceptance = (await acceptances.ListAsync(header.ApprovedVersionId.Value, ct: ct)).FirstOrDefault();
-            await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.HandedOver, null, null, null, null, null, req.JobRef,
+            await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.HandedOver, null, null, null, null, null, null, req.JobRef,
                 req.Remarks ?? "Handed over to Operations", user.UserId, ct);
             await events.PublishAsync(CrmEvents.HandoverRequested, Aggregate, headerId,
                 new { header.QuoteNo, header.CustomerId, header.LegalEntityId, req.JobRef, acceptance, version = bundle },
@@ -746,7 +881,7 @@ public sealed class QuoteService(
                 await quotes.SetVersionStatusAsync(row.QuoteVersionId, VersionStatus.Expired, null, null, "Validity ended", systemUserId, ct);
                 var header = await headers.GetAsync(row.QuoteHeaderId, ct);
                 if (header?.CurrentVersionId == row.QuoteVersionId && !HeaderStatus.Closed.Contains(header.HeaderStatus))
-                    await quotes.SetHeaderStatusAsync(row.QuoteHeaderId, HeaderStatus.Expired, null, null, null, null, null, null,
+                    await quotes.SetHeaderStatusAsync(row.QuoteHeaderId, HeaderStatus.Expired, null, null, null, null, null, null, null,
                         $"v{row.VersionNo} expired", systemUserId, ct);
                 await events.PublishAsync(CrmEvents.QuoteExpired, Aggregate, row.QuoteHeaderId,
                     new { row.QuoteVersionId, row.VersionNo, row.ValidTo }, systemUserId, ct);

@@ -31,7 +31,18 @@ public static class HeaderStatus
     public const string Expired = "EXPIRED";
     public const string Cancelled = "CANCELLED";
 
-    public static readonly string[] Closed = [HandedOver, Lost, Expired, Cancelled];
+    /// <summary>Nothing more happens to these, except that a lost or cancelled quote can be reopened. An expired one is still open: it can be revised.</summary>
+    public static readonly string[] Closed = [HandedOver, Lost, Cancelled];
+}
+
+public static class LostReason
+{
+    public static readonly string[] All = ["PRICE", "TRANSIT_TIME", "SERVICE", "NO_RESPONSE", "CUSTOMER_CANCELLED", "COMPETITOR", "OTHER"];
+}
+
+public static class CancelReason
+{
+    public static readonly string[] All = ["CUSTOMER_WITHDREW", "NO_CAPACITY", "COMPLIANCE", "CREDIT", "DUPLICATE", "OTHER"];
 }
 
 public static class ApprovalStatus
@@ -124,6 +135,8 @@ public static class CrmEvents
     public const string QuoteLost = "quote.lost";
     public const string QuoteExpired = "quote.expired";
     public const string QuoteCancelled = "quote.cancelled";
+    public const string QuoteReopened = "quote.reopened";
+    public const string VersionWithdrawn = "quote.version.withdrawn";
     public const string HandoverRequested = "quote.handover.requested";
     public const string RateBatchReceived = "rate.batch.received";
     public const string RateBatchPublished = "rate.batch.published";

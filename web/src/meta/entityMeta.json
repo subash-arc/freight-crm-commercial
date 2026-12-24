@@ -2801,6 +2801,21 @@
         "readOnly": true
       },
       {
+        "name": "cancelReason",
+        "label": "Cancel reason",
+        "type": "string",
+        "maxLength": 30,
+        "readOnly": true,
+        "options": [
+          "CUSTOMER_WITHDREW",
+          "NO_CAPACITY",
+          "COMPLIANCE",
+          "CREDIT",
+          "DUPLICATE",
+          "OTHER"
+        ]
+      },
+      {
         "name": "handoverJobRef",
         "label": "Handover job ref",
         "type": "string",

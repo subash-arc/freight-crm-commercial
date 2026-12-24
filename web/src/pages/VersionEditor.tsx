@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi, type QuoteRights, type VersionBundle, type VersionPart } from '../api/endpoints'
-import type { QuoteApproval, QuoteLeg, ServiceType } from '../api/types'
+import type { QuoteApproval, QuoteLeg, QuoteVersion, ServiceType } from '../api/types'
 import { useZoneLabel } from '../auth/time'
 import { metaOf, type EntityMeta } from '../meta/meta'
 import { useCan } from '../meta/permissions'
 import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
 import { DETAIL, hasEquipment, legFields } from '../meta/legFields'
 import SaveAsTemplate from './SaveAsTemplate'
+import { ActionForm, lostFields, type Action } from '../components/ActionForm'
 import { RecordForm } from '../components/RecordForm'
 import { EditableTable } from '../components/EditableTable'
 import { PeriodSelect, chargeCell, vehicleCell } from '../components/typeCells'
@@ -25,8 +26,10 @@ const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'rate
 
 const MONTHLY: Record<string, string> = { sellAmount: 'Sell per month (or once)', marginBase: 'Margin per month (or once)' }
 
-export default function VersionEditor({ versionId, quotationTypeId, rights, onChanged }: {
-  versionId: number; quotationTypeId: number; rights: QuoteRights; onChanged: () => void
+export default function VersionEditor({ versionId, quotationTypeId, rights, quoteOpen, versions, onChanged }: {
+  versionId: number; quotationTypeId: number; rights: QuoteRights; quoteOpen: boolean; versions: QuoteVersion[]
+  /** With the id of another version when the quote goes on with that one. */
+  onChanged: (goTo?: number) => void
 }) {
   const qc = useQueryClient()
   const key = ['version', versionId]
@@ -38,11 +41,12 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
   const [error, setError] = useState<unknown>(null)
   const can = useCan()
   const [savingTemplate, setSavingTemplate] = useState(false)
-  const refresh = (b?: VersionBundle) => { if (b) qc.setQueryData(key, b); else qc.invalidateQueries({ queryKey: key }); onChanged() }
+  const [action, setAction] = useState<Action | null>(null)
+  const refresh = (b?: VersionBundle, goTo?: number) => { if (b) qc.setQueryData(key, b); else qc.invalidateQueries({ queryKey: key }); onChanged(goTo) }
 
   const act = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
-    onSuccess: r => { setError(null); refresh(r && typeof r === 'object' && 'version' in r ? (r as VersionBundle) : undefined) },
+    onSuccess: r => { setError(null); setAction(null); refresh(r && typeof r === 'object' && 'version' in r ? (r as VersionBundle) : undefined, typeof r === 'number' ? r : undefined) },
     onError: setError,
   })
   const savePart = (part: VersionPart) => async (row: Row) => {
@@ -58,6 +62,11 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
   const v = b.version
   const editable = v.versionStatus === 'DRAFT' && rights.edit
   const withCustomer = v.versionStatus === 'SENT' || v.versionStatus === 'COUNTERED'
+  const unsent = (s?: string) => ['DRAFT', 'PENDING_APPROVAL', 'RELEASED'].includes(s!)
+  // one version in preparation at a time; the API checks all of this again
+  const mayRevise = quoteOpen && rights.edit && !unsent(v.versionStatus) && !versions.some(x => unsent(x.versionStatus))
+  const mayDiscard = quoteOpen && rights.edit && unsent(v.versionStatus) && versions.some(x => ['SENT', 'COUNTERED', 'EXPIRED'].includes(x.versionStatus!))
+  const open = (a: Action) => { setError(null); setAction(a) }
   const svc = new Map((services.data ?? []).map(s => [s.serviceTypeId!, s]))
   const ccy = currencies.get(v.quoteCurrencyId) ?? ''
   const priced = b.options.find(o => o.isSelected) ?? b.options[0]
@@ -79,21 +88,57 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
           {rights.edit && (v.versionStatus === 'PENDING_APPROVAL' || v.versionStatus === 'RELEASED') &&
             <button className="btn" onClick={() => act.mutate(() => quotesApi.reopen(versionId))}>Reopen to edit</button>}
           {rights.send && v.versionStatus === 'RELEASED' &&
-            <button className="btn primary" onClick={() => { const to = prompt('Send to (email)'); if (to) act.mutate(() => quotesApi.send(versionId, to)) }}>Mark as sent</button>}
+            <button className="btn primary" onClick={() => open({
+              title: 'Mark as sent', button: 'Mark as sent', note: 'The version is locked from here on. Changes need a new version.',
+              fields: [{ name: 'sentTo', label: 'Sent to (email)', maxLength: 500, required: true }, { name: 'remarks', label: 'Remarks', type: 'long' }],
+              run: a => act.mutate(() => quotesApi.send(versionId, a.sentTo, a.remarks)),
+            })}>Mark as sent</button>}
           {withCustomer && rights.answer && <>
-            <button className="btn primary" onClick={() => {
-              const opt = b.options.length > 1 ? prompt(`Accepted option (${b.options.map(o => o.optionCode).join('/')})`) : b.options[0]?.optionCode
-              const o = b.options.find(x => x.optionCode === opt)
-              if (o) act.mutate(() => quotesApi.respond(versionId, { response: 'ACCEPTED', quoteOptionId: o.quoteOptionId, acceptanceChannel: 'EMAIL', customerPoRef: prompt('Customer PO / reference') ?? undefined }))
-            }}>Customer accepted</button>
-            <button className="btn" onClick={() => { const r = prompt('What did the customer ask for?'); if (r) act.mutate(() => quotesApi.respond(versionId, { response: 'COUNTERED', remarks: r })) }}>Countered</button>
+            <button className="btn primary" onClick={() => open({
+              title: 'Customer accepted', button: 'Record acceptance', note: 'This locks the rates. A revision still in preparation is dropped.',
+              initial: { acceptanceChannel: 'EMAIL', option: String(priced?.quoteOptionId ?? '') },
+              fields: [
+                ...(b.options.length > 1 ? [{ name: 'option', label: 'Accepted option', required: true,
+                  options: b.options.map((o): [string, string] => [String(o.quoteOptionId), `${o.optionCode} ${o.optionLabel ?? ''}`]) }] : []),
+                { name: 'acceptanceChannel', label: 'Accepted by way of', options: ['EMAIL', 'SIGNATURE', 'PORTAL', 'PHONE'], required: true },
+                { name: 'acceptedByName', label: 'Accepted by (name)', maxLength: 150 },
+                { name: 'customerPoRef', label: 'Customer PO / reference', maxLength: 100 },
+                { name: 'remarks', label: 'Remarks', type: 'long' }],
+              run: ({ option, ...a }) => act.mutate(() => quotesApi.respond(versionId, { ...a, response: 'ACCEPTED', quoteOptionId: Number(option) || null })),
+            })}>Customer accepted</button>
+            {v.versionStatus === 'SENT' && <button className="btn" onClick={() => open({
+              title: 'Customer countered', button: 'Record counter-offer',
+              fields: [{ name: 'remarks', label: 'What did the customer ask for?', type: 'long', required: true }],
+              run: a => act.mutate(() => quotesApi.respond(versionId, { ...a, response: 'COUNTERED' })),
+            })}>Countered</button>}
           </>}
-          {withCustomer && rights.edit &&
-            <button className="btn" onClick={() => { const r = prompt('Reason for revision'); if (r) act.mutate(() => quotesApi.revise(versionId, r)) }}>Revise</button>}
+          {mayRevise &&
+            <button className="btn" onClick={() => open({
+              title: `Revise v${v.versionNo}`, button: 'Start the revision',
+              note: withCustomer ? undefined : 'Copies this version into a new draft, valid from today with today’s exchange rates. Check the buy rates before you submit it.',
+              fields: [{ name: 'reason', label: 'Reason for the revision', type: 'long', maxLength: 500, required: true }],
+              run: a => act.mutate(() => quotesApi.revise(versionId, a.reason)),
+            })}>Revise</button>}
+          {withCustomer && rights.reopen &&
+            <button className="btn" onClick={() => open({
+              title: 'Withdraw the offer', button: 'Withdraw', danger: true,
+              note: 'The customer can no longer accept this version. The quotation goes on with a draft copy that you can correct and send again. Tell the customer yourself; no message is sent.',
+              fields: [{ name: 'reason', label: 'Why', type: 'long', maxLength: 500, required: true }],
+              run: a => act.mutate(() => quotesApi.withdraw(versionId, a.reason)),
+            })}>Withdraw offer</button>}
+          {mayDiscard &&
+            <button className="btn danger" onClick={() => open({
+              title: `Discard v${v.versionNo}`, button: 'Discard', danger: true, note: 'The quotation goes back to the offer before it.', fields: [],
+              run: () => act.mutate(() => quotesApi.discard(versionId)),
+            })}>Discard this version</button>}
           {withCustomer && rights.answer &&
-            <button className="btn danger" onClick={() => { const r = prompt('Lost reason: PRICE, TRANSIT_TIME, SERVICE, NO_RESPONSE, COMPETITOR, OTHER', 'PRICE'); if (r) act.mutate(() => quotesApi.respond(versionId, { response: 'DECLINED', lostReason: r })) }}>Declined</button>}
+            <button className="btn danger" onClick={() => open({
+              title: 'Customer declined', button: 'Record as lost', danger: true, fields: lostFields,
+              run: a => act.mutate(() => quotesApi.respond(versionId, { ...a, response: 'DECLINED' })),
+            })}>Customer declined</button>}
         </div>
       </div>
+      {action && <ActionForm key={action.title} action={action} busy={act.isPending} onClose={() => setAction(null)} />}
       <ErrorBox error={error} />
       {savingTemplate && <SaveAsTemplate versionId={versionId} freight={setup.isFreight} onClose={() => setSavingTemplate(false)} />}
 

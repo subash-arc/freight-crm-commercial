@@ -66,13 +66,15 @@ public sealed class QuoteVersionBundle
 }
 
 /// <summary>What the signed-in user may do with this quote.</summary>
-public sealed record QuoteRights(bool Edit, bool Send, bool Answer, bool Close, bool Handover, bool SeeCost, bool EditCost);
+public sealed record QuoteRights(bool Edit, bool Send, bool Answer, bool Close, bool Reopen, bool Handover, bool SeeCost, bool EditCost);
 
 public sealed class QuoteDetail
 {
     public QuoteRights? Rights { get; set; }
     public QuoteHeader Header { get; set; } = new();
     public List<QuoteVersion> Versions { get; set; } = [];
+    /// <summary>Last day on which a lost or cancelled quote can be reopened; empty for any other status.</summary>
+    public DateTime? ReopenUntil { get; set; }
     public List<QuoteStatusHistory> History { get; set; } = [];
     /// <summary>Set when a quote is created: template lines that could not be copied, and why.</summary>
     public List<string> Warnings { get; set; } = [];
@@ -172,4 +174,7 @@ public sealed class CustomerResponseRequest
 }
 
 public sealed record MarkLostRequest(string LostReason, string? Remarks, string? CompetitorName);
+public sealed record CancelRequest(string Reason, string? Remarks);
+/// <summary>Why a quote is reopened, or an offer withdrawn.</summary>
+public sealed record ReasonRequest(string Reason);
 public sealed record HandoverRequest(string? JobRef, string? Remarks);

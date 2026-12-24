@@ -56,7 +56,7 @@ public static class QuotePermissions
         var mayChange = team.Contains(quote.OwnerUserId) || user.Can(AppFunctions.QuoteAll, PermissionAction.Edit, entity);
         bool May(string function) => mayChange && user.Can(function, PermissionAction.Edit, entity);
         return new QuoteRights(May(AppFunctions.Quote), May(AppFunctions.QuoteSend), May(AppFunctions.QuoteAnswer), May(AppFunctions.QuoteClose),
-            May(AppFunctions.QuoteHandover), user.Can(AppFunctions.QuoteCost, PermissionAction.View, entity), user.Can(AppFunctions.QuoteCost, PermissionAction.Edit, entity));
+            May(AppFunctions.QuoteReopen), May(AppFunctions.QuoteHandover), user.Can(AppFunctions.QuoteCost, PermissionAction.View, entity), user.Can(AppFunctions.QuoteCost, PermissionAction.Edit, entity));
     }
 
     /// <summary>Removes buy rates, vendors and margin for a user who may not see them.</summary>

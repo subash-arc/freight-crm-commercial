@@ -524,6 +524,7 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
     p_lost_reason         IN VARCHAR2,
     p_lost_remarks        IN VARCHAR2,
     p_competitor_name     IN VARCHAR2,
+    p_cancel_reason       IN VARCHAR2,
     p_handover_job_ref    IN VARCHAR2,
     p_remarks             IN VARCHAR2,
     p_user_id             IN NUMBER);

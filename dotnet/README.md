@@ -55,8 +55,8 @@ Who may decide an approval step is worked out in `Approval/ApproverDirectory.cs`
 
 | Area | Routes |
 |---|---|
-| Quotes | `GET/POST /api/quotes`, `GET /api/quotes/{id}`, `POST /api/quotes/{id}/lost|cancel|handover` |
-| Versions | `GET/PUT /api/quote-versions/{id}`, `POST/DELETE /api/quote-versions/{id}/{part}` (options, cargo, legs, air, ocean, road, rail, customs, customs-lines, courier, equipment, charges, terms), `POST .../recalculate|refresh-fx|submit|reopen|send|respond|revise` |
+| Quotes | `GET/POST /api/quotes`, `GET /api/quotes/{id}`, `POST /api/quotes/{id}/lost|cancel|reopen|handover` |
+| Versions | `GET/PUT /api/quote-versions/{id}`, `POST/DELETE /api/quote-versions/{id}/{part}` (options, cargo, legs, air, ocean, road, rail, customs, customs-lines, courier, equipment, charges, terms), `POST .../recalculate|refresh-fx|submit|reopen|send|respond|revise|withdraw|discard` |
 | Templates | `GET/POST /api/quote-templates`, `GET/PUT /api/quote-templates/{id}`, `POST /api/quote-templates/from-version/{versionId}`, `POST /api/quote-templates/{id}/copy|active`. To use one, send `quoteTemplateId` to `POST /api/quotes`; lines that could not be copied come back in `warnings`. |
 | Quotation types | Send `quotationTypeId` to `POST /api/quotes` (empty = the template's type, else Freight and customs); filter with `GET /api/quotes?quotationTypeId=`. Setup is master data: `/api/entities/quotation-type`, `quotation-type-service`, `quotation-type-charge`. |
 | Approvals | `GET /api/approvals/inbox`, `POST /api/approvals/{id}/decision` (APPROVED, RETURNED, REJECTED, FORWARDED), `GET /api/approvals/{id}/delegates`, `POST /api/approvals/{id}/delegate`. In place of the people below: `GET/POST /api/approvals/direct` (approving needs `reviewed: true`). |
