@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { auth, DEV_USERS, hasMicrosoft, hasTestUsers } from '../auth/auth'
 import { FreightScene } from '../components/FreightScene'
-import { Brand } from '../shell/Icon'
+import { Logo } from '../shell/Logo'
 import './login.css'
 
 export default function LoginPage() {
@@ -18,9 +18,10 @@ export default function LoginPage() {
 
   return (
     <div className="login">
-      <div className="login-scene"><Brand /><div className="scene-box"><FreightScene /></div></div>
+      <div className="login-scene"><div className="scene-box"><FreightScene /></div></div>
       <main className="login-panel">
         <div className="login-form">
+          <Logo width={178} />
           <header><h1>Sign in</h1><p>Commercial and quotations</p></header>
           {expired && !error && <div className="notice" role="status">Your session has ended. Sign in again to continue.</div>}
           {error && <div className="error" role="alert"><b>Sign-in did not finish.</b> {error}</div>}
