@@ -4,6 +4,7 @@ import { entitiesApi, quotesApi } from '../api/endpoints'
 import type { Contract, RateImportBatch, RateImportRow } from '../api/types'
 import { RefSelect } from '../components/FieldInput'
 import { useLookupMap } from '../components/hooks'
+import { Icon } from '../shell/Icon'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 
 /** Buy-rate intake: upload a vendor sheet, review the parsed rows, publish into a vendor contract. */
@@ -13,6 +14,14 @@ export default function RatesPage() {
   const batches = useQuery({ queryKey: ['batches'], queryFn: () => entitiesApi.list<RateImportBatch>('rate-import-batch') })
   const contracts = useQuery({ queryKey: ['contracts'], queryFn: () => entitiesApi.list<Contract>('contract') })
   const [file, setFile] = useState<File | null>(null)
+  const [over, setOver] = useState(false)
+  const [wrongType, setWrongType] = useState(false)
+  const choose = (f?: File) => {
+    if (!f) return
+    const ok = f.name.toLowerCase().endsWith('.xlsx')
+    setWrongType(!ok)
+    setFile(ok ? f : null)
+  }
   const [vendorId, setVendorId] = useState<number | null>(null)
   const [templateId, setTemplateId] = useState<number | null>(null)
   const [open, setOpen] = useState<number | null>(null)
@@ -37,23 +46,32 @@ export default function RatesPage() {
 
   return (
     <>
-      <div className="page-head"><h2>Buy rates</h2></div>
-      <Section title="Upload a vendor rate sheet (.xlsx)">
-        <div className="row gap wrap">
-          <input type="file" accept=".xlsx" onChange={e => setFile(e.target.files?.[0] ?? null)} />
-          <label className="inline">Vendor <RefSelect entity="party" value={vendorId} filter={r => !!r.isVendor} onChange={setVendorId} /></label>
-          <label className="inline">Mapping template <RefSelect entity="rateMappingTemplate" value={templateId} onChange={setTemplateId} /></label>
-          <button className="btn primary" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>Upload</button>
+      <div className="page-head"><h2>Supplier data upload</h2></div>
+      <Section title="Upload a supplier rate sheet">
+        <div className="intake">
+          <label className={`drop ${over ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+            onDrop={e => { e.preventDefault(); setOver(false); choose(e.dataTransfer.files[0]) }}>
+            <Icon name="upload" />
+            <b>{file ? file.name : 'Drop the supplier rate sheet here'}</b>
+            <span>{file ? 'Choose or drop another file to replace it' : 'or choose an Excel file (.xlsx)'}</span>
+            <input type="file" accept=".xlsx" onChange={e => choose(e.target.files?.[0])} />
+          </label>
+          <div className="stack">
+            <label className="field"><span>Supplier</span><RefSelect entity="party" value={vendorId} filter={r => !!r.isVendor} onChange={setVendorId} /></label>
+            <label className="field"><span>Mapping template</span><RefSelect entity="rateMappingTemplate" value={templateId} onChange={setTemplateId} /></label>
+            <button className="btn primary" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>Upload and check rows</button>
+          </div>
         </div>
+        {wrongType && <div className="error">Only Excel files (.xlsx) can be uploaded.</div>}
         <p className="muted small">Without a template, use these column headers: SERVICE_CODE, ORIGIN_CODE, DESTINATION_CODE, CHARGE_CODE,
           CHARGE_SIDE (ORIGIN or DESTINATION, needed for terminal handling), DESCRIPTION, UOM (40HC, 20GP, KG, BL…), WEIGHT_BREAK, RATE,
           CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS. Carrier portals and email
           parsers can post the same rows to the inbound webhook.</p>
         <ErrorBox error={upload.error ?? publish.error} />
       </Section>
-      <Section title="Batches">
+      <Section title="Recent uploads">
         <table className="grid">
-          <thead><tr><th>Batch</th><th>Source</th><th>Vendor</th><th>Received</th><th>Status</th><th className="num">Rows</th><th className="num">Errors</th><th /></tr></thead>
+          <thead><tr><th>Batch</th><th>Source</th><th>Supplier</th><th>Received</th><th>Status</th><th className="num">Rows</th><th className="num">Errors</th><th /></tr></thead>
           <tbody>{batches.data?.map(b => (
             <tr key={b.rateImportBatchId}>
               <td><a onClick={() => setOpen(b.rateImportBatchId!)}>{b.batchNo}</a></td><td>{b.sourceType.replace(/_/g, ' ').toLowerCase()}</td>
