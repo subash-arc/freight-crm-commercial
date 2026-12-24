@@ -131,6 +131,7 @@ public sealed class QuoteTemplateService(
         {
             t.OwnerUserId ??= user.UserId;
             t.LegalEntityId ??= user.LegalEntityId;
+            user.Require(AppFunctions.Template, PermissionAction.Edit, t.LegalEntityId);
         }
 
         var setup = await refData.QuotationTypeAsync(t.QuotationTypeId, ct);

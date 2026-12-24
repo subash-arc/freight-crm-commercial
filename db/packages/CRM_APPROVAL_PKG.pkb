@@ -20,7 +20,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_APPROVAL_PKG AS
                DEPARTMENT_NAME = p_department_name,
                SORT_NO = NVL(p_sort_no, 100),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE DEPARTMENT_ID = p_department_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_DEPARTMENT', 'DEPARTMENT_ID', p_department_id);
@@ -60,7 +60,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_APPROVAL_PKG AS
                SERVICE_TYPE_ID = p_service_type_id,
                QUOTATION_TYPE_ID = p_quotation_type_id,
                LEGAL_ENTITY_ID = p_legal_entity_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE DEPARTMENT_SERVICE_ID = p_department_service_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_DEPARTMENT_SERVICE', 'DEPARTMENT_SERVICE_ID', p_department_service_id);
@@ -108,7 +108,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_APPROVAL_PKG AS
                LEGAL_ENTITY_ID = p_legal_entity_id,
                APP_USER_ID = p_app_user_id,
                ROLE_ID = p_role_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE DEPARTMENT_MEMBER_ID = p_department_member_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_DEPARTMENT_MEMBER', 'DEPARTMENT_MEMBER_ID', p_department_member_id);
@@ -158,7 +158,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_APPROVAL_PKG AS
                TO_ROLE_ID = p_to_role_id,
                SAME_DEPARTMENT = NVL(p_same_department, 1),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE DELEGATION_RULE_ID = p_delegation_rule_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_DELEGATION_RULE', 'DELEGATION_RULE_ID', p_delegation_rule_id);
@@ -208,7 +208,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_APPROVAL_PKG AS
                VALID_TO = p_valid_to,
                REASON = p_reason,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE APPROVAL_DELEGATION_ID = p_approval_delegation_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_APPROVAL_DELEGATION', 'APPROVAL_DELEGATION_ID', p_approval_delegation_id);
@@ -236,7 +236,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_APPROVAL_PKG AS
         JOIN CRM_USER_ROLE ur ON ur.APP_USER_ID = u.APP_USER_ID
         JOIN CRM_ROLE r ON r.ROLE_ID = ur.ROLE_ID
        WHERE u.IS_ACTIVE = 1 AND r.IS_ACTIVE = 1 AND r.CAN_APPROVE = 1
-         AND ur.VALID_FROM <= SYSDATE AND (ur.VALID_TO IS NULL OR ur.VALID_TO >= TRUNC(SYSDATE));
+         AND ur.VALID_FROM <= CURRENT_DATE AND (ur.VALID_TO IS NULL OR ur.VALID_TO >= TRUNC(CURRENT_DATE));
   END LIST_APPROVER_ROLES;
 
   PROCEDURE LOCK_QUOTE_VERSION(p_quote_version_id IN NUMBER) IS

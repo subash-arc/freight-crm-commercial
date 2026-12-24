@@ -19,6 +19,7 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 | Upgrade | `CRM_08_upgrade_ecommerce.sql` | Only for a database installed before e-commerce quotations: adds four delivery columns to `CRM_LEG_COURIER`, the type Local e-commerce with its terms and one template, then replaces `CRM_QUOTE_PKG`. Run it after `CRM_06`; it stops before changing anything if 06 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Upgrade | `CRM_09_upgrade_departments.sql` | Only for a database installed before department approvals: adds five department and delegation tables and the columns that go with them, `CRM_APPROVAL_PKG`, the seven departments and the new approval steps, then replaces `CRM_QUOTE_PKG`. The line manager step is switched off, not deleted. Run it after `CRM_07` and `CRM_08`, with the API stopped; safe to run twice. |
 | Upgrade | `CRM_10_upgrade_managed_logistics.sql` | Only for a database installed before managed logistics quotations: adds the price model and scope of management to quotes and templates, marks provider costs per quotation type, adds the type Managed logistics (4PL) with its terms, departments and one template, then replaces `CRM_MASTER_PKG`, `CRM_QUOTE_PKG` and `CRM_TEMPLATE_PKG`. Run it after `CRM_09`, with the API stopped; it stops before changing anything if 09 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
+| Upgrade | `CRM_11_upgrade_entity_time.sql` | Only for a database installed before time per legal entity: adds `TIME_ZONE` to `CRM_LEGAL_ENTITY` (Saudi companies Asia/Riyadh, others Asia/Dubai), makes new rows take their time from the session, then replaces eight packages. Run it after `CRM_10`, with the API stopped; it stops before changing anything if 10 is missing. Rows that are already there keep the time they were recorded with. Safe to run again. |
 | Users | `tools/add_administrator.sql` | Asks for a Microsoft user name and gives it the role ADMIN in every active legal entity, adding the user when missing. Changes nobody else. Safe to run again. |
 | Undo | `CRM_99_rollback.sql` | Drops only the 75 tables and 9 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
@@ -41,7 +42,7 @@ python db/tools/build_install.py
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_10`). `CRM_03` to `CRM_06`, `CRM_08` and `CRM_09` are kept as released and no longer generated; they stop on a database that is already past them |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_11`). `CRM_03` to `CRM_10` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 | `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
 | `seed/departments.sql` | Departments, the services they answer for, approval steps and delegation rules |
@@ -68,6 +69,15 @@ an existing table needs its own ALTER script rather than a re-run of the install
 | Integration | `CRM_INTEGRATION_PKG` | WEBHOOK_SUBSCRIPTION, WEBHOOK_EVENT (outbox), WEBHOOK_DELIVERY, INBOUND_MESSAGE |
 
 Every table has a `<TABLE>_ID` identity key and the audit columns `CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION`.
+
+## Time per legal entity
+
+Every recorded time is the local time of the legal entity the user signed in to: Riyadh time in KSA, Dubai time in the UAE. "Today" (validity, expiry, delegations, roles, rates, document number year) is that entity's date too.
+
+- The zone is `CRM_LEGAL_ENTITY.TIME_ZONE`, a region name. A new company needs only that.
+- The API sets the Oracle session to the zone of the entity (`ALTER SESSION SET TIME_ZONE`). Packages and column defaults use `LOCALTIMESTAMP` and `CURRENT_DATE`. **Never use `SYSTIMESTAMP` or `SYSDATE`**: they give the time of the database server.
+- Columns stay `TIMESTAMP` without a zone. For a quote, its legal entity says which zone. Shared rows (customers, charge codes) carry the time of the entity the person was working in; webhook deliveries carry Dubai time.
+- Scripts run by hand use the time zone of the computer they run from.
 
 ## Charge codes
 

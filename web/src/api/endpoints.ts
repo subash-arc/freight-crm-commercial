@@ -3,8 +3,12 @@ import type { QuoteHeader, QuoteVersion, QuoteStatusHistory, QuoteOption, QuoteC
   LegRoad, LegRail, LegCustoms, LegCustomsLine, LegCourier, LegWarehouse, LegEquipment, QuoteCharge, QuoteTerm, QuoteApproval,
   RateImportBatch, Role, ApprovalDelegation, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
 
-export interface CurrentUser {
-  userId: number; loginName: string; fullName: string; legalEntityId: number; lineManagerId?: number
+/** A legal entity the user has a role in. `timeZone` is a region name such as Asia/Riyadh. */
+export interface EntityChoice { legalEntityId: number; entityCode: string; entityName: string; timeZone: string }
+
+/** The signed-in user in the legal entity chosen at sign-in. */
+export interface CurrentUser extends EntityChoice {
+  userId: number; loginName: string; fullName: string; lineManagerId?: number
   roles: { roleCode: string; rankNo: number; canApprove: boolean; legalEntityId: number }[]
   permissions: { functionCode: string; legalEntityId: number; canView: boolean; canCreate: boolean; canEdit: boolean; canApprove: boolean }[]
   isAdmin: boolean; canSeeBuyRates: boolean
@@ -48,6 +52,7 @@ export type VersionPart = 'options' | 'cargo' | 'legs' | 'air' | 'ocean' | 'road
 
 export const quotesApi = {
   me: () => api.get<CurrentUser>('/me'),
+  myEntities: () => api.get<EntityChoice[]>('/me/entities'),
   search: (q: Record<string, string>) => api.get<QuoteSearchRow[]>('/quotes?' + new URLSearchParams(q)),
   create: (req: CreateQuoteRequest) => api.post<QuoteDetail>('/quotes', req),
   detail: (id: number) => api.get<QuoteDetail>(`/quotes/${id}`),

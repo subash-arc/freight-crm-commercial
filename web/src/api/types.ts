@@ -30,6 +30,7 @@ export interface LegalEntity extends Audited {
   entityName: string;
   countryId: number;
   baseCurrencyId: number;
+  timeZone: string;
   vatRegNo?: string | null;
   tradeLicenceNo?: string | null;
   customsBrokerLicenceNo?: string | null;

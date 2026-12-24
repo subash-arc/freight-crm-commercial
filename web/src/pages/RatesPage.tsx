@@ -5,6 +5,7 @@ import type { Contract, RateImportBatch, RateImportRow } from '../api/types'
 import { RefSelect } from '../components/FieldInput'
 import { useLookupMap } from '../components/hooks'
 import { useCan } from '../meta/permissions'
+import { useZoneLabel } from '../auth/time'
 import { Icon } from '../shell/Icon'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 
@@ -12,6 +13,7 @@ import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 export default function RatesPage() {
   const qc = useQueryClient()
   const can = useCan()
+  const zone = useZoneLabel()
   const publisher = can('SUPPLIER_RATE', 'approve')
   const parties = useLookupMap('party')
   const batches = useQuery({ queryKey: ['batches'], queryFn: () => entitiesApi.list<RateImportBatch>('rate-import-batch') })
@@ -75,11 +77,11 @@ export default function RatesPage() {
       <ErrorBox error={batches.error ?? contracts.error ?? publish.error} />
       <Section title="Recent uploads">
         <table className="grid">
-          <thead><tr><th>Batch</th><th>Source</th><th>Supplier</th><th>Received</th><th>Status</th><th className="num">Rows</th><th className="num">Errors</th><th /></tr></thead>
+          <thead><tr><th>Batch</th><th>Source</th><th>Supplier</th><th>Received ({zone})</th><th>Status</th><th className="num">Rows</th><th className="num">Errors</th><th /></tr></thead>
           <tbody>{batches.data?.map(b => (
             <tr key={b.rateImportBatchId}>
               <td><a onClick={() => setOpen(b.rateImportBatchId!)}>{b.batchNo}</a></td><td>{b.sourceType.replace(/_/g, ' ').toLowerCase()}</td>
-              <td>{b.vendorId ? parties.get(b.vendorId) : ''}</td><td>{fmt.date(b.receivedAt)}</td><td><Badge value={b.batchStatus} /></td>
+              <td>{b.vendorId ? parties.get(b.vendorId) : ''}</td><td>{fmt.dateTime(b.receivedAt)}</td><td><Badge value={b.batchStatus} /></td>
               <td className="num">{b.totalRowCount}</td><td className="num">{b.errorRowCount}</td>
               <td>{publisher && b.batchStatus !== 'PUBLISHED' && b.batchStatus !== 'REJECTED' && (
                 <select defaultValue="" onChange={e => e.target.value && publish.mutate({ batchId: b.rateImportBatchId!, contractId: Number(e.target.value) })}>

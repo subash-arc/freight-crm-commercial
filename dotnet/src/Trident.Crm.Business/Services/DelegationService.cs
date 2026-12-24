@@ -8,28 +8,32 @@ using Trident.Crm.Models.Quotes;
 namespace Trident.Crm.Business.Services;
 
 /// <summary>Approvals handed to somebody else for a period, for example during leave. An administrator can do it for anyone.</summary>
-public sealed class DelegationService(IDbSession db, ICurrentUserAccessor currentUser, ICrudRepository<ApprovalDelegation> delegations, ApproverDirectoryLoader directory)
+public sealed class DelegationService(IDbSession db, ICurrentUserAccessor currentUser, ICrudRepository<ApprovalDelegation> delegations, ApproverDirectoryLoader directory, IEntityClock clock)
 {
-    /// <summary>Active delegations the user gave or received; all of them for an administrator.</summary>
+    /// <summary>Active delegations in the chosen legal entity that the user gave or received; all of them for an administrator.</summary>
     public async Task<List<ApprovalDelegation>> ListAsync(CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
         return (await delegations.ListAsync(activeOnly: true, ct: ct))
-            .Where(d => d.ValidTo is null || d.ValidTo >= DateTime.Today)
+            .Where(d => user.IsHere(d.LegalEntityId))
+            .Where(d => d.ValidTo is null || d.ValidTo >= clock.Today)
             .Where(d => user.IsAdmin || d.FromUserId == user.UserId || d.ToUserId == user.UserId).ToList();
     }
 
-    public async Task<List<DelegationOption>> OptionsAsync(long? fromUserId, CancellationToken ct = default) =>
-        (await directory.LoadAsync(ct)).OptionsFor(ActingFor(await currentUser.GetAsync(ct), fromUserId));
+    public async Task<List<DelegationOption>> OptionsAsync(long? fromUserId, CancellationToken ct = default)
+    {
+        var user = await currentUser.GetAsync(ct);
+        return (await directory.LoadAsync(ct)).OptionsFor(ActingFor(user, fromUserId)).Where(o => user.IsHere(o.LegalEntityId)).ToList();
+    }
 
     public async Task<ApprovalDelegation> CreateAsync(CreateDelegationRequest req, CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
         var from = ActingFor(user, req.FromUserId);
-        if (req.ValidTo is { } to && (to.Date < req.ValidFrom.Date || to.Date < DateTime.Today))
+        if (req.ValidTo is { } to && (to.Date < req.ValidFrom.Date || to.Date < clock.Today))
             throw new BusinessRuleException("The end date must be today or later, and not before the start date.");
         var option = (await directory.LoadAsync(ct)).OptionsFor(from)
-            .FirstOrDefault(o => o.LegalEntityId == req.LegalEntityId && o.RoleId == req.RoleId && o.DepartmentId == req.DepartmentId);
+            .FirstOrDefault(o => user.IsHere(o.LegalEntityId) && o.LegalEntityId == req.LegalEntityId && o.RoleId == req.RoleId && o.DepartmentId == req.DepartmentId);
         if (option is null || option.Candidates.All(c => c.UserId != req.ToUserId))
             throw new ForbiddenException("These approvals cannot be delegated to this person.");
         return await db.InTransactionAsync(() => delegations.SaveAsync(new ApprovalDelegation
@@ -45,6 +49,7 @@ public sealed class DelegationService(IDbSession db, ICurrentUserAccessor curren
         await db.InTransactionAsync(async () =>
         {
             var d = await delegations.GetAsync(id, ct) ?? throw new NotFoundException("Delegation not found.");
+            if (!user.IsHere(d.LegalEntityId)) throw new ForbiddenException("This delegation belongs to another legal entity.");
             if (d.FromUserId != user.UserId && !user.IsAdmin) throw new ForbiddenException("Only the person who delegated can end this.");
             d.IsActive = false;
             d.RowVersion = rowVersion;

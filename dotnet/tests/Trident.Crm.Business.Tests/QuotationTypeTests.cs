@@ -85,7 +85,7 @@ public class QuotationTypeTests
             ValidFrom = new(2026, 1, 1), IsActive = true
         };
         MarginPolicy[] policies = [Policy(null, "SPOT", 5), Policy(LocalType, "ANY", 12)];
-        ApprovalContext Ctx(long type) => new() { LegalEntityId = Uae, QuoteType = "SPOT", QuotationTypeId = type, Activities = [] };
+        ApprovalContext Ctx(long type) => new() { AsOf = new(2026, 12, 24), LegalEntityId = Uae, QuoteType = "SPOT", QuotationTypeId = type, Activities = [] };
 
         Assert.Equal(12, ApprovalEngine.PolicyFor(40, Ctx(LocalType), policies)!.TargetMarginPct);
         Assert.Equal(5, ApprovalEngine.PolicyFor(40, Ctx(FreightType), policies)!.TargetMarginPct);

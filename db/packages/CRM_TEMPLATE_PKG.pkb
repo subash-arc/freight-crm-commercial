@@ -52,7 +52,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_TEMPLATE_PKG AS
                MANAGEMENT_SCOPE = p_management_scope,
                REMARKS = p_remarks,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_TEMPLATE_ID = p_quote_template_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_TEMPLATE', 'QUOTE_TEMPLATE_ID', p_quote_template_id);
@@ -118,7 +118,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_TEMPLATE_PKG AS
                CONSOLIDATION_TYPE = p_consolidation_type,
                DETAIL_JSON = p_detail_json,
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TEMPLATE_LEG_ID = p_template_leg_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TEMPLATE_LEG', 'TEMPLATE_LEG_ID', p_template_leg_id);
@@ -160,7 +160,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_TEMPLATE_PKG AS
                EQUIPMENT_TYPE_ID = p_equipment_type_id,
                QUANTITY = NVL(p_quantity, 1),
                OWNERSHIP = NVL(p_ownership, 'COC'),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TEMPLATE_EQUIPMENT_ID = p_template_equipment_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TEMPLATE_EQUIPMENT', 'TEMPLATE_EQUIPMENT_ID', p_template_equipment_id);
@@ -236,7 +236,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_TEMPLATE_PKG AS
                BUNDLE_GROUP = p_bundle_group,
                CHARGE_STATUS = NVL(p_charge_status, 'INCLUDED'),
                FREIGHT_TERMS = p_freight_terms,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TEMPLATE_CHARGE_ID = p_template_charge_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TEMPLATE_CHARGE', 'TEMPLATE_CHARGE_ID', p_template_charge_id);
@@ -278,7 +278,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_TEMPLATE_PKG AS
                TERM_CATEGORY = p_term_category,
                TERM_TEXT = p_term_text,
                SORT_NO = NVL(p_sort_no, 100),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TEMPLATE_TERM_ID = p_template_term_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TEMPLATE_TERM', 'TEMPLATE_TERM_ID', p_template_term_id);

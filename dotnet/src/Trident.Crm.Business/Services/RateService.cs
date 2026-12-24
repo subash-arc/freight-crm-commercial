@@ -28,7 +28,8 @@ public sealed class RateService(
     ICrudRepository<Contract> contracts,
     ICrudRepository<Party> parties,
     ReferenceData refData,
-    IEventPublisher events)
+    IEventPublisher events,
+    IEntityClock clock)
 {
     /// <summary>Column names accepted in an upload when the vendor has no mapping template.</summary>
     public static readonly string[] Fields =
@@ -101,7 +102,7 @@ public sealed class RateService(
             {
                 BatchNo = await master.NextDocNoAsync(legalEntityId, "RATE_BATCH", user.UserId, ct),
                 SourceType = sourceType, VendorId = vendorId, ContractId = contractId, MappingTemplateId = templateId,
-                SourceRef = sourceRef, ReceivedAt = DateTime.UtcNow, BatchStatus = "IN_REVIEW", TotalRowCount = parsed.Count
+                SourceRef = sourceRef, ReceivedAt = clock.Now, BatchStatus = "IN_REVIEW", TotalRowCount = parsed.Count
             }, user.UserId, ct);
 
             var errors = 0;
@@ -151,11 +152,11 @@ public sealed class RateService(
         }, ct);
     }
 
-    /// <summary>Nightly: active contracts inside their notice period become EXPIRING (renewal reminder).</summary>
-    public async Task<int> FlagExpiringContractsAsync(long systemUserId, CancellationToken ct = default)
+    /// <summary>Daily: active contracts of the legal entity inside their notice period become EXPIRING (renewal reminder).</summary>
+    public async Task<int> FlagExpiringContractsAsync(long legalEntityId, long systemUserId, CancellationToken ct = default)
     {
         var due = (await contracts.ListAsync(ct: ct))
-            .Where(c => c.ContractStatus == "ACTIVE" && c.ValidTo <= DateTime.Today.AddDays(c.NoticeDays)).ToList();
+            .Where(c => c.LegalEntityId == legalEntityId && c.ContractStatus == "ACTIVE" && c.ValidTo <= clock.Today.AddDays(c.NoticeDays)).ToList();
         foreach (var c in due)
         {
             await db.InTransactionAsync(async () =>

@@ -21,6 +21,14 @@
 }
 .login-btn:hover { background: var(--brand-deep); }
 .login-btn:disabled { background: #e4e9ee; color: #55636f; cursor: default; }
+.login-entity {
+  display: flex; flex-direction: column; gap: 4px; min-height: 64px; padding: 12px 16px; text-align: left; cursor: pointer;
+  border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit;
+}
+.login-entity b { font-size: 16px; color: var(--brand); }
+.login-entity span { color: var(--muted); }
+.login-entity:hover, .login-entity:focus-visible { border-color: var(--brand); background: var(--accent); }
+.login-form > .btn { min-height: 44px; }
 .login-dev { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; padding-top: 22px; border-top: 1px solid var(--line); }
 .login-dev .btn { min-height: 44px; }
 

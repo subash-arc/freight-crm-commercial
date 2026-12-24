@@ -4,7 +4,7 @@ Layers, top to bottom:
 
 | Project | What it holds |
 |---|---|
-| `Trident.Crm.Api` | ASP.NET Core controllers, auth, ProblemDetails error mapping, background jobs (webhook dispatcher, nightly expiry). |
+| `Trident.Crm.Api` | ASP.NET Core controllers, auth, ProblemDetails error mapping, background jobs (webhook dispatcher, daily expiry per legal entity). |
 | `Trident.Crm.Business` | Business rules: pricing (chargeable weight, FX, tax, margin), approval engine, quote lifecycle, rate intake, webhook events. |
 | `Trident.Crm.DataAccess` | DAL. Calls the `CRM_*_PKG` stored procedures through ODP.NET; never builds SQL. Uses the ODP.NET Core 21c line (`3.21.x`), which can connect to Oracle 12c; the 23.x line needs a 19c or newer server, so do not upgrade it until the database is 19c or newer. |
 | `Trident.Crm.Models` | Entities (one per `CRM_` table), status constants, DTOs. |
@@ -38,6 +38,13 @@ The API accepts access tokens from Microsoft Entra ID for the app registration i
 `access_as_user`. The user name in the token (`preferred_username`, `upn` or `unique_name`) is matched to `CRM_APP_USER.LOGIN_NAME`. In Development you can instead send `X-Dev-User: <login>` (seeded logins: `admin`,
 `gm.dxb`, `hod.dxb`, `sup.dxb`, `clerk.dxb`). The React login page offers these test users under `npm run dev`. Setting up Microsoft sign-in is described in `../web/README.md`.
 
+## Legal entity and time
+
+Every request names the legal entity in the header `X-Legal-Entity: <id>` (only `GET /api/me/entities`, which lists the choices, works without it). The user needs a role in it, and
+works in that entity only: records of another one are refused, also for administrators. `CurrentUserAccessor` puts `IEntityClock` and the Oracle session on
+the entity's time zone. Use `clock.Now` and `clock.Today`, never `DateTime.Now`, `UtcNow` or `Today`. Times in the JSON are the entity's local time without an offset; webhook payloads carry
+`occurredAt` with its offset. `DailyJob` runs every hour, so quotes expire soon after midnight in their own entity. Work outside an entity uses `Oracle:DefaultTimeZone` (Asia/Dubai).
+
 ## Permissions
 
 `CurrentUser.Can(function, action, legalEntityId)` answers from `CRM_ROLE_PERMISSION`, read once per request. Services call `user.Require(...)`, or
@@ -57,7 +64,7 @@ Who may decide an approval step is worked out in `Approval/ApproverDirectory.cs`
 | Rates | `POST /api/rates/batches/upload` (Excel), `GET /api/rates/upload-columns`, `POST /api/rates/batches/{id}/publish`, `POST /api/rates/search` |
 | Master data | `GET /api/entities` (list), `GET/POST /api/entities/{table}`, `GET/DELETE /api/entities/{table}/{id}`, e.g. `/api/entities/charge-code` |
 | Permissions | `GET/PUT /api/permissions` (administrators) |
-| Me | `GET /api/me`, `GET /api/calc/chargeable` |
+| Me | `GET /api/me`, `GET /api/me/entities`, `GET /api/calc/chargeable` |
 
 ## Webhooks
 

@@ -22,7 +22,8 @@ public sealed class RateRepository(IDbSession session) : RepositoryBase(session)
             c.In("p_origin_id", r.OriginId);
             c.In("p_destination_id", r.DestinationId);
             c.In("p_equipment_type_id", r.EquipmentTypeId);
-            c.In("p_as_of", r.AsOf ?? DateTime.Today);
+            // empty = today in the session's legal entity
+            c.In("p_as_of", r.AsOf);
         }, ct);
 
     public async Task<PublishBatchResult> PublishImportBatchAsync(long batchId, long contractId, long userId, CancellationToken ct = default)

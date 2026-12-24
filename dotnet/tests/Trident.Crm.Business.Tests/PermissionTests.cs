@@ -39,7 +39,7 @@ public class PermissionTests
         var u = User(Exec, Grant(AppFunctions.Quote, "VCE"));
         Try(u, Exec, AppFunctions.Quote, PermissionAction.Edit);
         var ex = Assert.Throws<ForbiddenException>(() => Try(u, Exec, AppFunctions.Quote, PermissionAction.Edit, Ksa));
-        Assert.Contains("change quotations in this company", ex.Message);
+        Assert.Contains("another legal entity", ex.Message);
     }
 
     [Fact]
@@ -72,9 +72,18 @@ public class PermissionTests
     [Fact]
     public void An_administrator_may_do_everything_except_approve()
     {
-        var u = new CurrentUser { UserId = 9, Roles = [new UserRoleGrant(1, RoleCodes.Admin, 0, false, true, Uae)] };
-        Try(u, Exec, AppFunctions.Quote, PermissionAction.Edit, Ksa);
+        var u = new CurrentUser { UserId = 9, LegalEntityId = Uae, Roles = [new UserRoleGrant(1, RoleCodes.Admin, 0, false, true, Uae)] };
+        Try(u, Exec, AppFunctions.Quote, PermissionAction.Edit);
         Assert.False(u.Can(AppFunctions.QuoteApproval, PermissionAction.Approve));
+    }
+
+    [Fact]
+    public void Nobody_works_on_another_entity_than_the_one_chosen_at_sign_in()
+    {
+        var admin = new CurrentUser { UserId = 9, LegalEntityId = Uae, EntityCode = "UAE", Roles = [new UserRoleGrant(1, RoleCodes.Admin, 0, false, true, Uae)] };
+        var ex = Assert.Throws<ForbiddenException>(() => Try(admin, Exec, AppFunctions.Quote, PermissionAction.View, Ksa));
+        Assert.Contains("Switch legal entity", ex.Message);
+        Assert.True(admin.Can(AppFunctions.MasterData, PermissionAction.Edit)); // shared master data has no entity
     }
 
     [Fact]

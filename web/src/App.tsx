@@ -18,11 +18,12 @@ import EntityPage from './pages/EntityPage'
 import PermissionsPage from './pages/PermissionsPage'
 
 export default function App() {
-  if (!auth.signedIn) rememberPage()
+  const ready = auth.signedIn && !!auth.entityId
+  if (!ready) rememberPage()
   return (
     <Routes>
-      <Route path="/login" element={auth.signedIn ? <Navigate to={returnTo()} replace /> : <LoginPage />} />
-      <Route path="*" element={auth.signedIn ? <Workspace /> : <Navigate to="/login" replace />} />
+      <Route path="/login" element={ready ? <Navigate to={returnTo()} replace /> : <LoginPage />} />
+      <Route path="*" element={ready ? <Workspace /> : <Navigate to="/login" replace />} />
     </Routes>
   )
 }
@@ -61,14 +62,15 @@ function MasterTable() {
   return <EntityPage key={route} route={route} />
 }
 
-/** Signed in, but the login is not a CRM user (or is switched off). */
+/** Signed in, but no longer a CRM user or without a role in the chosen legal entity. */
 function NoAccess({ reason }: { reason: string }) {
   return (
     <main className="no-access">
       <h1>You don't have access yet</h1>
-      <p>{reason} Ask your administrator to add you, then try again.</p>
+      <p>{reason} Ask your administrator if you need it, or choose another legal entity.</p>
       <div className="row gap">
         <button className="btn primary" onClick={() => location.reload()}>Try again</button>
+        <button className="btn" onClick={() => auth.leaveEntity()}>Choose legal entity</button>
         <button className="btn" onClick={() => auth.signOut()}>Sign out</button>
       </div>
     </main>

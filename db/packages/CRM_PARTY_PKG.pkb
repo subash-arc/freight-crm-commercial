@@ -62,7 +62,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_PARTY_PKG AS
                PARTY_STATUS = NVL(p_party_status, 'ACTIVE'),
                ADDRESS_TEXT = p_address_text,
                OWNER_USER_ID = p_owner_user_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE PARTY_ID = p_party_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_PARTY', 'PARTY_ID', p_party_id);
@@ -107,7 +107,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_PARTY_PKG AS
                JOB_TITLE = p_job_title,
                IS_PRIMARY = NVL(p_is_primary, 0),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE CONTACT_ID = p_contact_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CONTACT', 'CONTACT_ID', p_contact_id);
@@ -165,7 +165,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_PARTY_PKG AS
                LEAD_STATUS = NVL(p_lead_status, 'NEW'),
                CONVERTED_PARTY_ID = p_converted_party_id,
                NOTES = p_notes,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEAD_ID = p_lead_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEAD', 'LEAD_ID', p_lead_id);
@@ -218,7 +218,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_PARTY_PKG AS
                EST_REVENUE_CURRENCY_ID = p_est_revenue_currency_id,
                EXPECTED_CLOSE_DATE = p_expected_close_date,
                NOTES = p_notes,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE OPPORTUNITY_ID = p_opportunity_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_OPPORTUNITY', 'OPPORTUNITY_ID', p_opportunity_id);
@@ -263,7 +263,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_PARTY_PKG AS
                SUBJECT = p_subject,
                NOTES = p_notes,
                OWNER_USER_ID = p_owner_user_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE ACTIVITY_ID = p_activity_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_ACTIVITY', 'ACTIVITY_ID', p_activity_id);

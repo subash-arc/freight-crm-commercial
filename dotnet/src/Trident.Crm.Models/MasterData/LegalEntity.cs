@@ -13,6 +13,8 @@ public partial class LegalEntity : AuditedEntity
     [Required, MaxLength(200)] public string EntityName { get; set; } = "";
     public long CountryId { get; set; }
     public long BaseCurrencyId { get; set; }
+    /// <summary>Region name, e.g. Asia/Riyadh: everything recorded in this entity carries this local time.</summary>
+    [Required, MaxLength(50)] public string TimeZone { get; set; } = "";
     [MaxLength(30)] public string? VatRegNo { get; set; }
     [MaxLength(50)] public string? TradeLicenceNo { get; set; }
     [MaxLength(50)] public string? CustomsBrokerLicenceNo { get; set; }

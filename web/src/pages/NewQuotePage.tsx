@@ -9,7 +9,7 @@ import { ErrorBox, Section } from '../components/ui'
 import { useQuotationTypes } from '../meta/quotationTypes'
 import { templatesFor } from '../meta/templates'
 
-/** Enquiry intake: what kind of quotation, who, which entity and currency, and which services to bundle (one leg is created per service). */
+/** Enquiry intake: what kind of quotation, who, which currency, and which services to bundle (one leg is created per service). */
 export default function NewQuotePage() {
   const nav = useNavigate()
   const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
@@ -18,7 +18,7 @@ export default function NewQuotePage() {
     legalEntityId: 0, customerId: 0, quoteType: 'SPOT', direction: 'IMPORT', quoteCurrencyId: 0, services: [],
   })
   const setup = types.of(req.quotationTypeId)
-  const entityId = req.legalEntityId || me.data?.legalEntityId || 0
+  const entityId = me.data?.legalEntityId ?? 0 // the one chosen at sign-in
   const allowed = useLookup<{ currencyId: number }>('entityCurrency', entityId || undefined)
   const allowedIds = new Set((allowed.data ?? []).map(a => a.currencyId))
   const create = useMutation({
@@ -41,7 +41,7 @@ export default function NewQuotePage() {
     if (!t) return set({ quoteTemplateId: null, services: [] })
     set({
       quoteTemplateId: t.quoteTemplateId, quotationTypeId: t.quotationTypeId, services: t.serviceScope?.split('+') ?? [],
-      legalEntityId: t.legalEntityId ?? req.legalEntityId, customerId: t.customerId ?? req.customerId,
+      customerId: t.customerId ?? req.customerId,
       quoteType: t.quoteType ?? req.quoteType, direction: t.direction ?? req.direction,
       quoteCurrencyId: t.quoteCurrencyId ?? req.quoteCurrencyId,
       incotermId: t.incotermId ?? req.incotermId, incotermPlace: t.incotermPlace ?? req.incotermPlace,
@@ -57,10 +57,10 @@ export default function NewQuotePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the link or the list changes
   }, [wanted, loaded])
 
-  // a template for another type, entity or customer cannot stay selected
+  // a template for another type or customer cannot stay selected
   const change = (patch: Partial<CreateQuoteRequest>) => {
     const next = { ...req, ...patch }
-    const fits = !chosen || templatesFor([chosen], next.quotationTypeId ?? setup.id, next.legalEntityId || entityId, next.customerId).length > 0
+    const fits = !chosen || templatesFor([chosen], next.quotationTypeId ?? setup.id, entityId, next.customerId).length > 0
     setReq(fits ? next : { ...next, quoteTemplateId: null, services: [] })
   }
   const changeType = (id: number) => {
@@ -103,8 +103,8 @@ export default function NewQuotePage() {
       </Section>
       <Section title="Enquiry">
         <div className="form-grid">
-          <label><span>Legal entity *</span>
-            <RefSelect entity="legalEntity" value={entityId || null} required onChange={v => change({ legalEntityId: v ?? 0, quoteCurrencyId: 0 })} /></label>
+          <label><span>Legal entity</span>
+            <input value={me.data?.entityName ?? ''} disabled title="Chosen at sign-in. To quote from another one, use Switch legal entity in the menu." /></label>
           <label><span>Customer *</span>
             <RefSelect entity="party" value={req.customerId || null} required filter={r => !!r.isCustomer} onChange={v => change({ customerId: v ?? 0 })} /></label>
           <label><span>Pricing basis</span>

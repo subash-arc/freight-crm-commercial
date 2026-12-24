@@ -20,7 +20,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                RATE_SOURCE = p_rate_source,
                TAKEN_AT = p_taken_at,
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE FX_SNAPSHOT_ID = p_fx_snapshot_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_FX_SNAPSHOT', 'FX_SNAPSHOT_ID', p_fx_snapshot_id);
@@ -59,7 +59,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                CURRENCY_ID = p_currency_id,
                RATE_TO_BASE = p_rate_to_base,
                BUFFER_PCT = NVL(p_buffer_pct, 0),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE FX_SNAPSHOT_RATE_ID = p_fx_snapshot_rate_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_FX_SNAPSHOT_RATE', 'FX_SNAPSHOT_RATE_ID', p_fx_snapshot_rate_id);
@@ -129,7 +129,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                CUSTOMER_REF = p_customer_ref,
                ENQUIRY_CHANNEL = p_enquiry_channel,
                ENQUIRY_RECEIVED_AT = p_enquiry_received_at,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_HEADER_ID = p_quote_header_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_HEADER', 'QUOTE_HEADER_ID', p_quote_header_id);
@@ -201,7 +201,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                NOTIFY_PARTY_ID = p_notify_party_id,
                FX_SNAPSHOT_ID = p_fx_snapshot_id,
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_VERSION_ID = p_quote_version_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_VERSION', 'QUOTE_VERSION_ID', p_quote_version_id);
@@ -256,7 +256,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                TOTAL_SELL_BASE = p_total_sell_base,
                MARGIN_BASE = p_margin_base,
                MARGIN_PCT = p_margin_pct,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_OPTION_ID = p_quote_option_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_OPTION', 'QUOTE_OPTION_ID', p_quote_option_id);
@@ -338,7 +338,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                TEMP_MAX_C = p_temp_max_c,
                CARGO_VALUE = p_cargo_value,
                CARGO_VALUE_CURRENCY_ID = p_cargo_value_currency_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_CARGO_LINE_ID = p_quote_cargo_line_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_CARGO_LINE', 'QUOTE_CARGO_LINE_ID', p_quote_cargo_line_id);
@@ -430,7 +430,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                LEG_SELL_BASE = p_leg_sell_base,
                REMARKS = p_remarks,
                DEPARTMENT_ID = p_department_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_LEG_ID = p_quote_leg_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_LEG', 'QUOTE_LEG_ID', p_quote_leg_id);
@@ -494,7 +494,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                VOLUME_WEIGHT_KG = p_volume_weight_kg,
                CHARGEABLE_WEIGHT_KG = p_chargeable_weight_kg,
                WEIGHT_BREAK = p_weight_break,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_AIR_ID = p_leg_air_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_AIR', 'LEG_AIR_ID', p_leg_air_id);
@@ -566,7 +566,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                REVENUE_TONS = p_revenue_tons,
                SAILING_FREQUENCY = p_sailing_frequency,
                CUTOFF_NOTE = p_cutoff_note,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_OCEAN_ID = p_leg_ocean_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_OCEAN', 'LEG_OCEAN_ID', p_leg_ocean_id);
@@ -626,7 +626,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                DISTANCE_KM = p_distance_km,
                DROP_COUNT = NVL(p_drop_count, 1),
                IS_GROUPAGE = NVL(p_is_groupage, 0),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_ROAD_ID = p_leg_road_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_ROAD', 'LEG_ROAD_ID', p_leg_road_id);
@@ -682,7 +682,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                ORIGIN_TERMINAL_ID = p_origin_terminal_id,
                DEST_TERMINAL_ID = p_dest_terminal_id,
                WAGON_TYPE = p_wagon_type,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_RAIL_ID = p_leg_rail_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_RAIL', 'LEG_RAIL_ID', p_leg_rail_id);
@@ -758,7 +758,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                DUTY_PAYER = p_duty_payer,
                DUTY_PAYMENT_METHOD = p_duty_payment_method,
                CUSTOMS_VALUE_BASIS = p_customs_value_basis,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_CUSTOMS_ID = p_leg_customs_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_CUSTOMS', 'LEG_CUSTOMS_ID', p_leg_customs_id);
@@ -828,7 +828,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                EST_DUTY = p_est_duty,
                EST_VAT = p_est_vat,
                EXEMPTION_CODE = p_exemption_code,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_CUSTOMS_LINE_ID = p_leg_customs_line_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_CUSTOMS_LINE', 'LEG_CUSTOMS_LINE_ID', p_leg_customs_line_id);
@@ -898,7 +898,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                CHARGEABLE_WEIGHT_KG = p_chargeable_weight_kg,
                DELIVERY_TERMS = NVL(p_delivery_terms, 'DAP'),
                DUTY_RISK_BUFFER_PCT = p_duty_risk_buffer_pct,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_COURIER_ID = p_leg_courier_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_COURIER', 'LEG_COURIER_ID', p_leg_courier_id);
@@ -964,7 +964,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                OPERATING_HOURS = p_operating_hours,
                INTEGRATION_REQUIRED = NVL(p_integration_required, 0),
                MIN_MONTHLY_AMOUNT = p_min_monthly_amount,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_WAREHOUSE_ID = p_leg_warehouse_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_WAREHOUSE', 'LEG_WAREHOUSE_ID', p_leg_warehouse_id);
@@ -1024,7 +1024,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                IS_OVERWEIGHT = NVL(p_is_overweight, 0),
                IS_OOG = NVL(p_is_oog, 0),
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEG_EQUIPMENT_ID = p_leg_equipment_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEG_EQUIPMENT', 'LEG_EQUIPMENT_ID', p_leg_equipment_id);
@@ -1138,7 +1138,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                SELL_AMOUNT_BASE = p_sell_amount_base,
                TAX_AMOUNT = p_tax_amount,
                MARGIN_BASE = p_margin_base,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_CHARGE_ID = p_quote_charge_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_CHARGE', 'QUOTE_CHARGE_ID', p_quote_charge_id);
@@ -1192,7 +1192,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                TERM_CATEGORY = p_term_category,
                TERM_TEXT = p_term_text,
                SORT_NO = NVL(p_sort_no, 100),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_TERM_ID = p_quote_term_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_TERM', 'QUOTE_TERM_ID', p_quote_term_id);
@@ -1249,7 +1249,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                TO_STATUS = p_to_status,
                CHANGED_AT = p_changed_at,
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_STATUS_HISTORY_ID = p_quote_status_history_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_STATUS_HISTORY', 'QUOTE_STATUS_HISTORY_ID', p_quote_status_history_id);
@@ -1311,7 +1311,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                SCOPE_SELL_BASE = p_scope_sell_base,
                SCOPE_MARGIN_BASE = p_scope_margin_base,
                ON_BEHALF_OF_ID = p_on_behalf_of_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_APPROVAL_ID = p_quote_approval_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_APPROVAL', 'QUOTE_APPROVAL_ID', p_quote_approval_id);
@@ -1353,7 +1353,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                FILE_REF = p_file_ref,
                SENT_TO = p_sent_to,
                SENT_AT = p_sent_at,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_DOCUMENT_ID = p_quote_document_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_DOCUMENT', 'QUOTE_DOCUMENT_ID', p_quote_document_id);
@@ -1399,7 +1399,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
                CUSTOMER_PO_REF = p_customer_po_ref,
                ACCEPTED_AT = p_accepted_at,
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTE_ACCEPTANCE_ID = p_quote_acceptance_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTE_ACCEPTANCE', 'QUOTE_ACCEPTANCE_ID', p_quote_acceptance_id);
@@ -1605,18 +1605,18 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
        SET VERSION_STATUS       = p_version_status,
            APPROVAL_STATUS      = NVL(p_approval_status, APPROVAL_STATUS),
            IS_FROZEN            = CASE WHEN p_version_status = 'SENT' THEN 1 ELSE IS_FROZEN END,
-           SUBMITTED_AT         = CASE WHEN p_version_status = 'PENDING_APPROVAL' THEN SYSTIMESTAMP ELSE SUBMITTED_AT END,
-           RELEASED_AT          = CASE WHEN p_version_status = 'RELEASED' THEN SYSTIMESTAMP ELSE RELEASED_AT END,
-           SENT_AT              = CASE WHEN p_version_status = 'SENT' THEN SYSTIMESTAMP ELSE SENT_AT END,
+           SUBMITTED_AT         = CASE WHEN p_version_status = 'PENDING_APPROVAL' THEN LOCALTIMESTAMP ELSE SUBMITTED_AT END,
+           RELEASED_AT          = CASE WHEN p_version_status = 'RELEASED' THEN LOCALTIMESTAMP ELSE RELEASED_AT END,
+           SENT_AT              = CASE WHEN p_version_status = 'SENT' THEN LOCALTIMESTAMP ELSE SENT_AT END,
            SENT_TO              = CASE WHEN p_version_status = 'SENT' THEN p_sent_to ELSE SENT_TO END,
            CUSTOMER_RESPONSE_AT = CASE WHEN p_version_status IN ('COUNTERED', 'ACCEPTED', 'DECLINED')
-                                       THEN SYSTIMESTAMP ELSE CUSTOMER_RESPONSE_AT END,
-           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+                                       THEN LOCALTIMESTAMP ELSE CUSTOMER_RESPONSE_AT END,
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
      WHERE QUOTE_VERSION_ID = p_quote_version_id;
 
     INSERT INTO CRM_QUOTE_STATUS_HISTORY
       (QUOTE_HEADER_ID, QUOTE_VERSION_ID, STATUS_LEVEL, FROM_STATUS, TO_STATUS, CHANGED_AT, REMARKS, CREATED_BY_ID)
-    VALUES (v_header, p_quote_version_id, 'VERSION', v_old, p_version_status, SYSTIMESTAMP, p_remarks, p_user_id);
+    VALUES (v_header, p_quote_version_id, 'VERSION', v_old, p_version_status, LOCALTIMESTAMP, p_remarks, p_user_id);
   EXCEPTION
     WHEN NO_DATA_FOUND THEN
       RAISE_APPLICATION_ERROR(CRM_UTIL_PKG.c_not_found, 'Quote version ' || p_quote_version_id || ' was not found.');
@@ -1645,14 +1645,14 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
            LOST_REMARKS        = NVL(p_lost_remarks, LOST_REMARKS),
            COMPETITOR_NAME     = NVL(p_competitor_name, COMPETITOR_NAME),
            HANDOVER_JOB_REF    = NVL(p_handover_job_ref, HANDOVER_JOB_REF),
-           HANDED_OVER_AT      = CASE WHEN p_header_status = 'HANDED_OVER' THEN SYSTIMESTAMP ELSE HANDED_OVER_AT END,
-           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+           HANDED_OVER_AT      = CASE WHEN p_header_status = 'HANDED_OVER' THEN LOCALTIMESTAMP ELSE HANDED_OVER_AT END,
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
      WHERE QUOTE_HEADER_ID = p_quote_header_id;
 
     IF p_header_status IS NOT NULL AND p_header_status <> v_old THEN
       INSERT INTO CRM_QUOTE_STATUS_HISTORY
         (QUOTE_HEADER_ID, QUOTE_VERSION_ID, STATUS_LEVEL, FROM_STATUS, TO_STATUS, CHANGED_AT, REMARKS, CREATED_BY_ID)
-      VALUES (p_quote_header_id, p_current_version_id, 'HEADER', v_old, p_header_status, SYSTIMESTAMP, p_remarks, p_user_id);
+      VALUES (p_quote_header_id, p_current_version_id, 'HEADER', v_old, p_header_status, LOCALTIMESTAMP, p_remarks, p_user_id);
     END IF;
   EXCEPTION
     WHEN NO_DATA_FOUND THEN
@@ -1680,7 +1680,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
            MARGIN_PCT = p_margin_pct, TOTAL_SELL_QUOTE_CCY = p_total_sell_quote_ccy,
            TOTAL_TAX_QUOTE_CCY = p_total_tax_quote_ccy, MONTHLY_SELL_QUOTE_CCY = p_monthly_sell_quote_ccy,
            ONE_OFF_SELL_QUOTE_CCY = p_one_off_sell_quote_ccy, SELECTED_OPTION_ID = p_selected_option_id,
-           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
      WHERE QUOTE_VERSION_ID = p_quote_version_id;
   END UPDATE_VERSION_TOTALS;
 
@@ -1704,12 +1704,14 @@ CREATE OR REPLACE PACKAGE BODY CRM_QUOTE_PKG AS
        ORDER BY a.CREATED_AT, a.QUOTE_APPROVAL_ID;
   END LIST_PENDING_APPROVALS;
 
-  PROCEDURE LIST_VERSIONS_TO_EXPIRE(p_as_of IN DATE, p_cur OUT SYS_REFCURSOR) IS
+  PROCEDURE LIST_VERSIONS_TO_EXPIRE(p_legal_entity_id IN NUMBER, p_as_of IN DATE, p_cur OUT SYS_REFCURSOR) IS
   BEGIN
     OPEN p_cur FOR
       SELECT v.QUOTE_VERSION_ID, v.QUOTE_HEADER_ID, v.VERSION_NO, v.VERSION_STATUS, v.VALID_TO
         FROM CRM_QUOTE_VERSION v
-       WHERE v.VERSION_STATUS IN ('SENT', 'COUNTERED') AND v.VALID_TO < TRUNC(NVL(p_as_of, SYSDATE));
+        JOIN CRM_QUOTE_HEADER h ON h.QUOTE_HEADER_ID = v.QUOTE_HEADER_ID
+       WHERE h.LEGAL_ENTITY_ID = p_legal_entity_id
+         AND v.VERSION_STATUS IN ('SENT', 'COUNTERED') AND v.VALID_TO < TRUNC(NVL(p_as_of, CURRENT_DATE));
   END LIST_VERSIONS_TO_EXPIRE;
 
 END CRM_QUOTE_PKG;

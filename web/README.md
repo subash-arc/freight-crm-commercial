@@ -20,6 +20,10 @@ Start the API first (see `../dotnet/README.md`).
 - **Test user**, only under `npm run dev`. Pick clerk, supervisor, HOD, GM or admin; the app sends the `X-Dev-User` header, so you can
   walk a quote through approval. A production build never offers this.
 
+After either one the user chooses the legal entity to work in, from those they have a role in. It goes with every request (`X-Legal-Entity`), and
+*Switch legal entity* in the menu returns to that step. Each browser tab keeps its own. Times arrive in the entity's local time, so show them as they are
+(`fmt.dateTime`); use `todayIn(me.timeZone)` for today, never the computer's date.
+
 A Microsoft user gets in only with an active `CRM_APP_USER` row whose `LOGIN_NAME` is their Microsoft user name (normally the work e-mail
 address; capitals do not matter). For the first administrator run `db/tools/add_administrator.sql`; that person adds everyone else under
 Master data > User.
