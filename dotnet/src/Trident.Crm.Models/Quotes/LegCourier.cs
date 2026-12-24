@@ -14,6 +14,10 @@ public partial class LegCourier : AuditedEntity
     [Required, MaxLength(20), AllowedValues("DOCUMENT", "PARCEL", "HEAVY")] public string ProductType { get; set; } = "";
     public long? CourierId { get; set; }
     [MaxLength(10)] public string? ZoneCode { get; set; }
+    [MaxLength(20), AllowedValues(null, "SAME_DAY", "NEXT_DAY", "STANDARD")] public string? DeliverySpeed { get; set; }
+    public decimal? IncludedWeightKg { get; set; }
+    public int? AttemptsIncluded { get; set; }
+    public bool CashOnDelivery { get; set; }
     public decimal VolumetricDivisor { get; set; }
     public decimal? ChargeableWeightKg { get; set; }
     [Required, MaxLength(10), AllowedValues("DAP", "DDP")] public string DeliveryTerms { get; set; } = "DAP";

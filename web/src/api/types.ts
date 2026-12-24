@@ -607,6 +607,10 @@ export interface LegCourier extends Audited {
   productType: 'DOCUMENT' | 'PARCEL' | 'HEAVY';
   courierId?: number | null;
   zoneCode?: string | null;
+  deliverySpeed?: 'SAME_DAY' | 'NEXT_DAY' | 'STANDARD' | null;
+  includedWeightKg?: number | null;
+  attemptsIncluded?: number | null;
+  cashOnDelivery?: boolean;
   volumetricDivisor?: number;
   chargeableWeightKg?: number | null;
   deliveryTerms?: 'DAP' | 'DDP';

@@ -73,5 +73,19 @@ BEGIN
     term('CON-3PL', 'CONDITION', 'Monthly amounts are estimates based on the quantities shown. Invoices follow the actual quantities, and the minimum monthly bill applies where one is agreed.');
     term('EXC-3PL', 'EXCLUSION', 'Insurance of the goods, special packing material and work outside operating hours are excluded unless shown.');
   END IF;
+
+  add_type('LOCAL_ECOMMERCE', 'Local e-commerce', 'Order handling and home delivery within the country, priced per order and estimated per month.', 0, 40);
+  IF v_new THEN
+    service('WAREHOUSE', 'Storage and order handling', 10);
+    service('COURIER', 'Home delivery', 20);
+    charge('FRT', 'Delivery', 'PER_ORDER', 10);
+    charge('HDL', 'Order handling', 'PER_ORDER', 20);
+    charge('STOR', 'Storage', 'PER_PALLET', 30);
+    charge('FUEL', 'Fuel surcharge', 'PER_ORDER', 40);
+    charge('ADMIN', 'Setup and cash-on-delivery fees', 'PER_ORDER', 50);
+    term('VAL-ECOM', 'VALIDITY', 'Rates are valid until the date shown and are based on the number of orders per month shown.');
+    term('CON-ECOM', 'CONDITION', 'Monthly amounts are estimates. Invoices follow the actual orders, weights and storage.');
+    term('EXC-ECOM', 'EXCLUSION', 'Extra delivery attempts, returns, weight above the included weight and deliveries outside the agreed zone are excluded unless shown.');
+  END IF;
 END;
 /

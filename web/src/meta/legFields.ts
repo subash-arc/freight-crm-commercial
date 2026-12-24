@@ -14,7 +14,7 @@ export const DETAIL: Record<string, { part: VersionPart; entity: string; fields:
   ROAD: { part: 'road', entity: 'legRoad', fields: ['truckTypeId', 'borderCrossings', 'transitPermitRequired', 'distanceKm', 'dropCount', 'isGroupage'] },
   RAIL: { part: 'rail', entity: 'legRail', fields: ['railOperatorId', 'originTerminalId', 'destTerminalId', 'wagonType'] },
   CUSTOMS: { part: 'customs', entity: 'legCustoms', fields: ['declarationType', 'customsAuthority', 'customsLocationId', 'clearingMode', 'hsLineCount', 'inspectionExpected', 'bondRequired', 'importerOfRecord', 'customerImporterCode', 'brokerAuthRef', 'dutyPayer', 'dutyPaymentMethod', 'customsValueBasis', 'permitsRequired'] },
-  COURIER: { part: 'courier', entity: 'legCourier', fields: ['productType', 'courierId', 'zoneCode', 'volumetricDivisor', 'chargeableWeightKg', 'deliveryTerms', 'dutyRiskBufferPct'] },
+  COURIER: { part: 'courier', entity: 'legCourier', fields: ['productType', 'courierId', 'zoneCode', 'deliverySpeed', 'includedWeightKg', 'attemptsIncluded', 'cashOnDelivery', 'volumetricDivisor', 'chargeableWeightKg', 'deliveryTerms', 'dutyRiskBufferPct'] },
   WAREHOUSE: { part: 'warehouse', entity: 'legWarehouse', fields: ['locationId', 'storageType', 'spaceType', 'areaSqm', 'palletPositions', 'skuCount', 'operatingHours', 'minMonthlyAmount', 'integrationRequired'] },
 }
 

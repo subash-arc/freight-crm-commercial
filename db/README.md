@@ -10,12 +10,13 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 | Order | File | What it does |
 |---|---|---|
 | 1 | `CRM_01_install.sql` | Pre-checks, then 70 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (70 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
-| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, seven standard quotation templates. Also sample users and parties for testing. |
+| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, eight standard quotation templates. Also sample users and parties for testing. |
 | Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_04_upgrade_quote_templates.sql` | Only for a database installed before quotation templates: adds five tables and `CRM_TEMPLATE_PKG`, then the six standard templates. Run it after `CRM_03`; it stops before changing anything if 03 is missing. Touches no existing data. Safe to run again. |
 | Upgrade | `CRM_05_upgrade_quotation_types.sql` | Only for a database installed before quotation types: adds three tables, the quotation type on quotes, templates, margin policies and terms, six units and the code HDL, then replaces three packages. Existing quotes become Freight and customs. Run it after `CRM_04`; it stops before changing anything if 04 is missing. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_06_upgrade_warehousing.sql` | Only for a database installed before warehousing quotations: adds `CRM_LEG_WAREHOUSE`, the contract term and the rate period, the type Warehousing (3PL) with its terms and one template, then replaces three packages. Run it after `CRM_05`; it stops before changing anything if 05 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Upgrade | `CRM_07_upgrade_role_permissions.sql` | Only for a database installed before role permissions: adds `CRM_APP_FUNCTION` and `CRM_ROLE_PERMISSION` with starting permissions, renames the role Clerk to Executive, retires Supervisor (its users become Executive) and replaces `CRM_SECURITY_PKG`. Needs `CRM_05`; `CRM_06` may run before or after it. No quote or price changes. Safe to run again: permissions changed on the screen are kept. |
+| Upgrade | `CRM_08_upgrade_ecommerce.sql` | Only for a database installed before e-commerce quotations: adds four delivery columns to `CRM_LEG_COURIER`, the type Local e-commerce with its terms and one template, then replaces `CRM_QUOTE_PKG`. Run it after `CRM_06`; it stops before changing anything if 06 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Undo | `CRM_99_rollback.sql` | Drops only the 70 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
@@ -37,12 +38,13 @@ python db/tools/build_install.py
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_06`, `CRM_07`). `CRM_03`, `CRM_04` and `CRM_05` are kept as released and no longer generated; they stop on a database that is already past them |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_08`). `CRM_03` to `CRM_06` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 | `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
 | `seed/quotation_types.sql` | Quotation types with their services, charge names and terms |
 | `seed/quote_templates.sql` | Six standard quotation templates, without prices |
 | `seed/warehousing_template.sql` | The standard template of a 12-month warehousing contract, without prices |
+| `seed/ecommerce_template.sql` | The standard template of a 12-month e-commerce contract, without prices |
 
 The build fails if any name is longer than 30 characters (the 12c limit). The schema is already deployed, so a change to
 an existing table needs its own ALTER script rather than a re-run of the install.
@@ -97,6 +99,7 @@ When the unit is left empty, the quotation type's unit for the code applies, the
 - `IS_FREIGHT = 0` hides the freight fields on the screens; the API keeps such a quote DOMESTIC, without Incoterm, shipper, consignee or notify party.
 - `QUOTATION_TYPE_SERVICE` and `QUOTATION_TYPE_CHARGE` list what the type offers, the name it is shown under and its usual unit. A type with no rows offers everything under its standard name (Freight and customs).
 - A new type is set up as data, on the Master data screen. It reuses the charge codes above: only the displayed name differs.
+- Home delivery on Local e-commerce is the courier service: `LEG_COURIER` holds the delivery speed, zone, weight and attempts included, and cash on delivery.
 - `QUOTATION_TYPE_ID` on `MARGIN_POLICY` and `TERM_TEMPLATE` is optional; empty applies to every type, and a policy for the type wins over a general one.
 - The type is fixed once the quote is created.
 
