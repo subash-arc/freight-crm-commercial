@@ -1,0 +1,107 @@
+/* Login page: freight scene on the left, sign-in on the right (stacked on small screens) */
+.login { display: flex; flex-wrap: wrap; min-height: 100vh; background: #fff; font-size: 15px; }
+.login-scene {
+  flex: 999 1 560px; min-width: 0; min-height: 520px; overflow: hidden;
+  display: flex; flex-direction: column; background: var(--brand); color: #fff;
+}
+.login-scene .brand { padding: 32px 40px 0; font-size: 21px; }
+.scene-box { flex: 1 1 0; min-height: 0; position: relative; }
+.login-panel {
+  flex: 1 1 480px; min-width: 0; position: relative; margin-left: -1px; padding: 48px 64px;
+  display: flex; flex-direction: column; justify-content: center; background: #fff;
+}
+.login-form { width: 100%; max-width: 360px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.login-form header { margin-bottom: 10px; }
+.login-form h1 { font-size: 36px; line-height: 1.1; color: var(--brand); }
+.login-form p { margin: 0; line-height: 1.5; color: var(--muted); }
+.login-form header p { margin-top: 8px; font-size: 17px; }
+.login-btn {
+  display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px;
+  border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.login-btn:hover { background: var(--brand-deep); }
+.login-btn:disabled { background: #e4e9ee; color: #55636f; cursor: default; }
+.login-dev { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; padding-top: 22px; border-top: 1px solid var(--line); }
+.login-dev .btn { min-height: 44px; }
+
+/* Scene colours, all derived from the brand blue */
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.scene .white { fill: #fff; }
+.scene .blue { fill: var(--brand); }
+.scene .deep { fill: var(--brand-deep); }
+.scene .mid { fill: color-mix(in srgb, var(--brand) 55%, #fff); }
+.scene .pale { fill: color-mix(in srgb, var(--brand) 22%, #fff); }
+.scene .far { fill: color-mix(in srgb, var(--brand) 84%, #fff); }
+.waves path { fill: none; stroke: #fff; stroke-opacity: .16; stroke-width: 2; stroke-linecap: round; animation: waves 24s linear infinite; }
+.waves .back { animation: waves-back 38s linear infinite; }
+
+/* One lane: --c line colour, --bg what is behind it, --d one full trip, --w head start */
+.lane { --c: #fff; --ink: #fff; --bg: var(--brand); }
+.lane.air { --d: 24s; --w: -3s; }
+.lane.sea { --bg: var(--brand-deep); --d: 34s; --w: -16s; }
+.lane.land { --c: var(--brand); --ink: var(--ink-strong); --bg: #fff; --d: 28s; --w: -8s; }
+.lane text { fill: var(--ink); font-size: 15px; font-weight: 500; }
+.route, .trail { fill: none; stroke: var(--c); }
+.route { stroke-opacity: .4; stroke-width: 2; stroke-dasharray: 2 8; stroke-linecap: round; }
+.trail { stroke-width: 2.5; stroke-dasharray: 100 100; stroke-dashoffset: 50; animation: trail var(--d) cubic-bezier(.45,0,.55,1) var(--w) infinite; }
+.mover { offset-distance: 50%; offset-rotate: 0deg; animation: move var(--d) cubic-bezier(.45,0,.55,1) var(--w) infinite; }
+.air .mover { offset-rotate: auto; }
+.ring { fill: var(--bg); stroke: var(--c); stroke-width: 2; }
+.reached { fill: var(--c); }
+.s4 .reached, .s5 .reached { opacity: 0; }
+.pulse { fill: none; stroke: var(--c); stroke-width: 2; opacity: 0; }
+.reached, .pulse { animation: var(--d) linear var(--w) infinite; transform-box: fill-box; transform-origin: center; }
+
+@keyframes waves { to { stroke-dashoffset: -284px; } }
+@keyframes waves-back { to { stroke-dashoffset: 426px; } }
+@keyframes move {
+  0% { offset-distance: 0%; opacity: 0; }
+  5% { opacity: 1; }
+  14%, 18% { offset-distance: 20%; }
+  29%, 33% { offset-distance: 35%; }
+  44%, 48% { offset-distance: 50%; }
+  59%, 63% { offset-distance: 65%; }
+  74%, 78% { offset-distance: 80%; }
+  90% { opacity: 1; }
+  95%, 100% { offset-distance: 100%; opacity: 0; }
+}
+@keyframes trail {
+  0% { stroke-dashoffset: 100; }
+  14%, 18% { stroke-dashoffset: 80; }
+  29%, 33% { stroke-dashoffset: 65; }
+  44%, 48% { stroke-dashoffset: 50; }
+  59%, 63% { stroke-dashoffset: 35; }
+  74%, 78% { stroke-dashoffset: 20; }
+  95% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes reached-1 { 0%, 13% { opacity: 0; } 14%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pulse-1 { 0%, 13% { opacity: 0; transform: scale(1); } 14% { opacity: .9; transform: scale(1); } 20%, 100% { opacity: 0; transform: scale(3); } }
+.s1 .reached { animation-name: reached-1; }
+.s1 .pulse { animation-name: pulse-1; }
+@keyframes reached-2 { 0%, 28% { opacity: 0; } 29%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pulse-2 { 0%, 28% { opacity: 0; transform: scale(1); } 29% { opacity: .9; transform: scale(1); } 35%, 100% { opacity: 0; transform: scale(3); } }
+.s2 .reached { animation-name: reached-2; }
+.s2 .pulse { animation-name: pulse-2; }
+@keyframes reached-3 { 0%, 43% { opacity: 0; } 44%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pulse-3 { 0%, 43% { opacity: 0; transform: scale(1); } 44% { opacity: .9; transform: scale(1); } 50%, 100% { opacity: 0; transform: scale(3); } }
+.s3 .reached { animation-name: reached-3; }
+.s3 .pulse { animation-name: pulse-3; }
+@keyframes reached-4 { 0%, 58% { opacity: 0; } 59%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pulse-4 { 0%, 58% { opacity: 0; transform: scale(1); } 59% { opacity: .9; transform: scale(1); } 65%, 100% { opacity: 0; transform: scale(3); } }
+.s4 .reached { animation-name: reached-4; }
+.s4 .pulse { animation-name: pulse-4; }
+@keyframes reached-5 { 0%, 73% { opacity: 0; } 74%, 95% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pulse-5 { 0%, 73% { opacity: 0; transform: scale(1); } 74% { opacity: .9; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(3); } }
+.s5 .reached { animation-name: reached-5; }
+.s5 .pulse { animation-name: pulse-5; }
+
+@media (max-width: 700px) {
+  .login-scene { min-height: 400px; }
+  .login-scene .brand { padding: 24px 24px 0; }
+  .login-panel { padding: 32px 24px 40px; }
+  .lane text { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mover, .trail, .stop .reached, .stop .pulse, .waves path { animation: none; }
+}
