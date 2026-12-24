@@ -1,7 +1,10 @@
-import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { auth } from './api/client'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { ApiError } from './api/client'
 import { quotesApi } from './api/endpoints'
+import { auth, rememberPage, returnTo } from './auth/auth'
+import { Sidebar } from './shell/Sidebar'
+import LoginPage from './pages/LoginPage'
 import QuotesPage from './pages/QuotesPage'
 import NewQuotePage from './pages/NewQuotePage'
 import QuotePage from './pages/QuotePage'
@@ -9,41 +12,28 @@ import TemplatesPage from './pages/TemplatesPage'
 import TemplatePage from './pages/TemplatePage'
 import ApprovalsPage from './pages/ApprovalsPage'
 import RatesPage from './pages/RatesPage'
+import LeadsPage from './pages/LeadsPage'
 import MasterDataPage from './pages/MasterDataPage'
 import EntityPage from './pages/EntityPage'
 import PermissionsPage from './pages/PermissionsPage'
-import { useCan, useTableRights } from './meta/permissions'
-
-const DEV_USERS = ['clerk.dxb', 'sup.dxb', 'hod.dxb', 'gm.dxb', 'admin']
 
 export default function App() {
-  const qc = useQueryClient()
-  const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
-  const inbox = useQuery({ queryKey: ['inbox'], queryFn: quotesApi.inbox, refetchInterval: 60_000 })
-  const can = useCan()
-  const tables = useTableRights()
+  if (!auth.signedIn) rememberPage()
+  return (
+    <Routes>
+      <Route path="/login" element={auth.signedIn ? <Navigate to={returnTo()} replace /> : <LoginPage />} />
+      <Route path="*" element={auth.signedIn ? <Workspace /> : <Navigate to="/login" replace />} />
+    </Routes>
+  )
+}
 
+/** Everything behind the sign-in: the left menu and the open screen. */
+function Workspace() {
+  const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
+  if (me.error instanceof ApiError && me.error.status === 403) return <NoAccess reason={me.error.message} />
   return (
     <div className="shell">
-      <aside className="nav">
-        <div className="brand">Freight CRM<small>Commercial</small></div>
-        {can('QUOTE', 'view') && <NavLink to="/quotes">Quotes</NavLink>}
-        {can('TEMPLATE', 'view') && <NavLink to="/templates">Templates</NavLink>}
-        {can('QUOTE_APPROVAL', 'approve') && <NavLink to="/approvals">Approvals {inbox.data?.length ? <span className="count">{inbox.data.length}</span> : null}</NavLink>}
-        {can('SUPPLIER_RATE', 'view') && <NavLink to="/rates">Buy rates</NavLink>}
-        {tables.any && <NavLink to="/data">Master data</NavLink>}
-        <div className="spacer" />
-        {!auth.token && (
-          <label className="dev-user" title="Development sign-in (X-Dev-User header)">
-            <span>Signed in as</span>
-            <select defaultValue={auth.devUser} onChange={e => { auth.devUser = e.target.value; qc.invalidateQueries() }}>
-              {DEV_USERS.map(u => <option key={u}>{u}</option>)}
-            </select>
-          </label>
-        )}
-        {me.data && <div className="who">{me.data.fullName}<small>{me.data.roles.map(r => r.roleCode).join(', ')}</small></div>}
-        {me.error && <div className="who error-text">Not a CRM user</div>}
-      </aside>
+      <Sidebar me={me.data} />
       <main className="content">
         <Routes>
           <Route path="/" element={<Navigate to="/quotes" replace />} />
@@ -54,11 +44,33 @@ export default function App() {
           <Route path="/templates/:id" element={<TemplatePage />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/rates" element={<RatesPage />} />
+          <Route path="/contracts" element={<EntityPage key="buy" route="contract" title="Supplier contracts" only={{ contractSide: 'BUY' }} />} />
+          <Route path="/leads" element={<LeadsPage />} />
           <Route path="/data" element={<MasterDataPage />} />
           <Route path="/data/permissions" element={<PermissionsPage />} />
-          <Route path="/data/:route" element={<EntityPage />} />
+          <Route path="/data/:route" element={<MasterTable />} />
+          <Route path="*" element={<p>This page does not exist.</p>} />
         </Routes>
       </main>
     </div>
+  )
+}
+
+function MasterTable() {
+  const route = useParams().route!
+  return <EntityPage key={route} route={route} />
+}
+
+/** Signed in, but the login is not a CRM user (or is switched off). */
+function NoAccess({ reason }: { reason: string }) {
+  return (
+    <main className="no-access">
+      <h1>You don't have access yet</h1>
+      <p>{reason} Ask your administrator to add you, then try again.</p>
+      <div className="row gap">
+        <button className="btn primary" onClick={() => location.reload()}>Try again</button>
+        <button className="btn" onClick={() => auth.signOut()}>Sign out</button>
+      </div>
+    </main>
   )
 }

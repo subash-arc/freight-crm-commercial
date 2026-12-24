@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { entitiesApi } from '../api/endpoints'
 import { entityMeta, metaByRoute, type EntityMeta } from '../meta/meta'
@@ -12,8 +11,11 @@ import { ErrorBox, Section } from '../components/ui'
 type Row = Record<string, unknown>
 
 /** Generic list + form for any master table; child tables (e.g. contacts of a party) show under the selected row. */
-export default function EntityPage() {
-  const route = useParams().route!
+export default function EntityPage({ route, title, only }: {
+  route: string; title?: string
+  /** Fixed column values: lists only the rows that have them, and new rows start with them. */
+  only?: Row
+}) {
   const meta = metaByRoute[route]
   const qc = useQueryClient()
   const rights = useTableRights().of(route)
@@ -27,27 +29,28 @@ export default function EntityPage() {
   const mayChange = selected?.[meta?.key] ? rights.edit : rights.create
   if (!meta) return <p>Unknown table.</p>
   const columns = meta.fields.filter(f => f.type !== 'text' && !f.readOnly).slice(0, 7)
+  const rows = list.data?.filter(r => Object.entries(only ?? {}).every(([k, v]) => r[k] === v))
   const children = Object.values(entityMeta).filter(m => m.parent === meta.key)
 
   return (
     <>
       <div className="page-head">
-        <h2>{meta.label} <small className="muted">{meta.table}</small></h2>
+        <h2>{title ?? <>{meta.label} <small className="muted">{meta.table}</small></>}</h2>
         <div className="row gap">
           {meta.fields.some(f => f.name === 'isActive') &&
             <label className="inline"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> show inactive</label>}
-          {rights.create && <button className="btn primary" onClick={() => setSelected(defaults(meta))}>New</button>}
+          {rights.create && <button className="btn primary" onClick={() => setSelected({ ...defaults(meta), ...only })}>New</button>}
         </div>
       </div>
       <ErrorBox error={list.error ?? save.error} />
       <div className="split">
-        <table className="grid clickable">
+        <div className="table-wrap"><table className="grid clickable">
           <thead><tr>{columns.map(c => <th key={c.name}>{c.label}</th>)}</tr></thead>
-          <tbody>{list.data?.map(r => (
+          <tbody>{rows?.map(r => (
             <tr key={String(r[meta.key])} className={selected?.[meta.key] === r[meta.key] ? 'sel' : ''} onClick={() => setSelected(r)}>
               {columns.map(c => <Cell key={c.name} meta={meta} field={c.name} row={r} />)}
             </tr>))}</tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="stack">
             <Section title={!mayChange ? meta.label : selected[meta.key] ? 'Edit' : 'New'} actions={<>

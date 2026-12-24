@@ -36,7 +36,7 @@ Margins, approvals and lifecycle rules live in `Trident.Crm.Business`.
 
 Production uses JWT bearer tokens (`Auth:Authority`, `Auth:Audience`); the token's `preferred_username` (or `upn`/name) claim is matched to
 `CRM_APP_USER.LOGIN_NAME`. In Development you can instead send `X-Dev-User: <login>` (seeded logins: `admin`,
-`gm.dxb`, `hod.dxb`, `sup.dxb`, `clerk.dxb`). The React app has a user switcher that sets this header.
+`gm.dxb`, `hod.dxb`, `sup.dxb`, `clerk.dxb`). The React login page offers these test users under `npm run dev`. Setting up Microsoft sign-in is described in `../web/README.md`.
 
 ## Permissions
 
