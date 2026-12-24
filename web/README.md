@@ -15,18 +15,20 @@ Start the API first (see `../dotnet/README.md`).
 
 `/login` is the only page that opens without a sign-in. There are two ways in:
 
-- **Microsoft work account** (Entra ID). Set `VITE_ENTRA_TENANT_ID` and `VITE_ENTRA_CLIENT_ID` (see `.env.example`), then rebuild.
-- **Test user**, only under `npm run dev`. Pick executive (`clerk.dxb`), manager (`sup.dxb`), HOD, GM or admin; the app sends the `X-Dev-User` header, so you can
+- **Microsoft work account** (Entra ID app registration "Trident CRM"). The tenant and client IDs are in `src/auth/auth.ts` and under `Auth` in
+  the API's `appsettings.json`; both must name the same registration.
+- **Test user**, only under `npm run dev`. Pick clerk, supervisor, HOD, GM or admin; the app sends the `X-Dev-User` header, so you can
   walk a quote through approval. A production build never offers this.
 
-Entra ID app registration, done once by IT:
+A Microsoft user gets in only with an active `CRM_APP_USER` row whose `LOGIN_NAME` is their Microsoft user name (normally the work e-mail
+address; capitals do not matter). For the first administrator run `db/tools/add_administrator.sql`; that person adds everyone else under
+Master data > User.
 
-1. Register a single-tenant app. Add the platform *Single-page application* with redirect URIs `http://localhost:5173/login` and
-   `https://<site>/login`.
-2. *Expose an API*: keep the ID `api://<client id>` and add a scope named `access_as_user`.
-3. In the manifest set `api.requestedAccessTokenVersion` to `2`.
-4. In the API settings, set `Auth:Authority` to `https://login.microsoftonline.com/<tenant id>/v2.0` and `Auth:Audience` to the client ID.
-5. Each person needs a `CRM_APP_USER` row whose `LOGIN_NAME` is their Microsoft user name (normally the work e-mail address).
+The app registration needs:
+
+1. The platform *Single-page application* (not *Web*) with the redirect URIs `http://localhost:5173/login` and, before going live, `https://<site>/login`.
+2. *Expose an API*: the ID `api://<client id>` with a scope named `access_as_user`.
+3. Consent for that scope. If people see "Need admin approval", an Entra administrator grants it once under *API permissions*.
 
 The web server must return `index.html` for unknown paths such as `/login`.
 

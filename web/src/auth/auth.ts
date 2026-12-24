@@ -1,16 +1,16 @@
 import type { AccountInfo, PublicClientApplication } from '@azure/msal-browser'
 
 // Who is signed in, and the header that proves it to the API.
-// Microsoft (Entra ID) is the real sign-in. While it is not configured, `npm run dev` offers the seeded test users instead.
+// Microsoft (Entra ID) is the real sign-in. `npm run dev` also offers the seeded test users, to try out other roles.
 
-const TENANT = import.meta.env.VITE_ENTRA_TENANT_ID as string | undefined
-const CLIENT = import.meta.env.VITE_ENTRA_CLIENT_ID as string | undefined
+// The Entra ID app registration "Trident CRM". Public identifiers, not secrets; the API has the same two in appsettings.json ("Auth").
+const TENANT = (import.meta.env.VITE_ENTRA_TENANT_ID as string | undefined) || '01819cdb-09cb-4120-bdad-8df099f97968'
+const CLIENT = (import.meta.env.VITE_ENTRA_CLIENT_ID as string | undefined) || 'ea42a0e2-c513-4cac-8d5b-962db24bdda2'
 const SCOPES = [(import.meta.env.VITE_ENTRA_SCOPE as string | undefined) || `api://${CLIENT}/access_as_user`]
 const DEV_USER_KEY = 'crm.devUser'
 const RETURN_KEY = 'crm.returnTo'
 
 export const DEV_USERS = ['clerk.dxb', 'sup.dxb', 'hod.dxb', 'gm.dxb', 'admin']
-export const hasMicrosoft = !!TENANT && !!CLIENT
 export const hasTestUsers = import.meta.env.DEV
 
 let msal: PublicClientApplication | undefined
@@ -21,11 +21,10 @@ const devUser = () => (hasTestUsers ? localStorage.getItem(DEV_USER_KEY) : null)
 export const auth = {
   /** Runs once before the app renders; also finishes the sign-in when Microsoft sends the user back to /login. */
   async init() {
-    if (!hasMicrosoft) return
     try {
       const { PublicClientApplication } = await import('@azure/msal-browser')
       msal = new PublicClientApplication({
-        auth: { clientId: CLIENT!, authority: `https://login.microsoftonline.com/${TENANT}`, redirectUri: `${location.origin}/login` },
+        auth: { clientId: CLIENT, authority: `https://login.microsoftonline.com/${TENANT}`, redirectUri: `${location.origin}/login` },
         cache: { cacheLocation: 'localStorage' },
         system: { allowPlatformBroker: false },
       })
@@ -40,6 +39,8 @@ export const auth = {
   },
 
   get signedIn() { return !!devUser() || !!account },
+  /** False when the Microsoft library could not start; `failure` says why. */
+  get ready() { return !!msal },
   /** Why the last Microsoft sign-in did not finish. */
   get failure() { return failure },
   get devUser() { return devUser() },

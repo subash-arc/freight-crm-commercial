@@ -25,7 +25,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<CrmExceptionHandler>();
 builder.Services.AddOpenApi();
 
-// Authentication: JWT bearer from your identity provider (Entra ID, ADFS, Keycloak...).
+// Authentication: access tokens from Microsoft Entra ID for the app registration in "Auth".
 // In Development an "X-Dev-User: <login>" header is also accepted so the UI works before SSO is set up.
 var auth = builder.Services.AddAuthentication(o =>
 {
@@ -33,9 +33,7 @@ var auth = builder.Services.AddAuthentication(o =>
 });
 auth.AddJwtBearer(o =>
 {
-    o.Authority = builder.Configuration["Auth:Authority"];
-    o.Audience = builder.Configuration["Auth:Audience"];
-    o.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+    EntraTokens.Configure(o, builder.Configuration["Auth:TenantId"], builder.Configuration["Auth:ClientId"]);
 });
 if (builder.Environment.IsDevelopment())
 {

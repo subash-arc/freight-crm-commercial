@@ -34,8 +34,8 @@ Margins, approvals and lifecycle rules live in `Trident.Crm.Business`.
 
 ## Authentication
 
-Production uses JWT bearer tokens (`Auth:Authority`, `Auth:Audience`); the token's `preferred_username` (or `upn`/name) claim is matched to
-`CRM_APP_USER.LOGIN_NAME`. In Development you can instead send `X-Dev-User: <login>` (seeded logins: `admin`,
+The API accepts access tokens from Microsoft Entra ID for the app registration in `Auth:TenantId` and `Auth:ClientId`, with the scope
+`access_as_user`. The user name in the token (`preferred_username`, `upn` or `unique_name`) is matched to `CRM_APP_USER.LOGIN_NAME`. In Development you can instead send `X-Dev-User: <login>` (seeded logins: `admin`,
 `gm.dxb`, `hod.dxb`, `sup.dxb`, `clerk.dxb`). The React login page offers these test users under `npm run dev`. Setting up Microsoft sign-in is described in `../web/README.md`.
 
 ## Permissions
