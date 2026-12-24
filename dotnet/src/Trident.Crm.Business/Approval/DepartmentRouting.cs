@@ -1,5 +1,7 @@
+using System.Globalization;
 using Trident.Crm.Business.Common;
 using Trident.Crm.Business.Pricing;
+using Trident.Crm.Models.Common;
 using Trident.Crm.Models.Dtos;
 using Trident.Crm.Models.MasterData;
 using Trident.Crm.Models.Quotes;
@@ -36,10 +38,19 @@ public static class DepartmentRouting
                 var activities = g.GroupBy(l => (l.QuoteOptionId, l.ServiceTypeId))
                     .Select(x => new ActivityMargin(x.Key.ServiceTypeId, x.Sum(l => margins[l.QuoteLegId!.Value].SellBase), x.Sum(l => margins[l.QuoteLegId!.Value].MarginBase)))
                     .ToList();
-                var scope = string.Join(", ", g.Select(l => $"{l.SeqNo}. {serviceNames.GetValueOrDefault(l.ServiceTypeId, "Service")}").Distinct());
+                var scope = string.Join(", ", g.Select(l => $"{l.SeqNo}. {serviceNames.GetValueOrDefault(l.ServiceTypeId, "Service")}{AtCost(b, l, margins)}").Distinct());
                 return new DepartmentShare(g.Key, active[g.Key].DepartmentName, scope, activities, counted.Sum(m => m.SellBase), counted.Sum(m => m.MarginBase));
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// Open-book provider costs are not in the sell and margin of a share, so the approver is told about them in the text.
+    /// </summary>
+    private static string AtCost(QuoteVersionBundle b, QuoteLeg leg, IReadOnlyDictionary<long, ActivityMargin> margins)
+    {
+        var cost = b.Version.PriceModel == PriceModel.OpenBook ? (leg.LegSellBase ?? 0m) - margins[leg.QuoteLegId!.Value].SellBase : 0m;
+        return cost > 0 ? string.Create(CultureInfo.InvariantCulture, $" (provider costs of {cost:N2} passed on at cost)") : "";
     }
 
     /// <summary>The leg's own department, else that of the leg it serves, else that of the first leg that has one (documents, insurance).</summary>

@@ -168,6 +168,8 @@ public sealed class QuoteService(
                 CargoReadyDate = req.CargoReadyDate,
                 PaymentTermsDays = template?.Template.PaymentTermsDays ?? customer.CreditTermsDays,
                 TermMonths = req.TermMonths ?? template?.Template.TermMonths,
+                PriceModel = template?.Template.PriceModel,
+                ManagementScope = template?.Template.ManagementScope,
                 Remarks = template?.Template.Remarks,
                 FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, user.UserId, ct)
             };
@@ -340,10 +342,12 @@ public sealed class QuoteService(
         var fxTable = await fx.LoadAsync(b.Version.FxSnapshotId.Value, ct);
 
         await ApplyChargeableQuantitiesAsync(b, ct);
+        var providerCosts = (await refData.QuotationTypeAsync(header.QuotationTypeId, ct)).ProviderCosts;
+        ManagedPricing.Apply(b, fxTable, providerCosts);
         await AssignTaxCodesAsync(b, header, entity, ct);
 
         var taxRates = (await refData.AllAsync<TaxCode>(ct)).ToDictionary(t => t.TaxCodeId!.Value, t => t.RatePct);
-        var result = QuoteCalculator.Calculate(b, fxTable, taxRates);
+        var result = QuoteCalculator.Calculate(b, fxTable, taxRates, providerCosts);
 
         foreach (var c in b.Charges) await charges.SaveAsync(c, userId, ct);
         foreach (var l in b.Legs) await legs.SaveAsync(l, userId, ct);
@@ -488,7 +492,6 @@ public sealed class QuoteService(
                 }
             }
 
-            var totalSell = (v.TotalSellBase ?? 0m) - (v.TotalPassThroughBase ?? 0m);
             var rules = await refData.AllAsync<ApprovalRule>(ct);
             var inForce = rules.Where(r => r.IsActive && (r.LegalEntityId is null || r.LegalEntityId == header.LegalEntityId)).ToList();
             var setup = await refData.QuotationTypeAsync(header.QuotationTypeId, ct);
@@ -504,8 +507,8 @@ public sealed class QuoteService(
                     : DepartmentRouting.Split(b, calc.PricedOptionId, header.LegalEntityId, setup.Id, await refData.AllAsync<Department>(ct),
                         await approvalData.ListDepartmentServicesAsync(ct), names),
                 TotalMarginBase = v.MarginBase ?? 0m,
-                TotalSellBase = totalSell,
-                CreditExposureBase = QuoteCalculator.CreditExposure(totalSell, calc, v.PaymentTermsDays ?? customer.CreditTermsDays ?? 0),
+                TotalSellBase = calc.OwedSellBase,
+                CreditExposureBase = QuoteCalculator.CreditExposure(calc, v.PaymentTermsDays ?? customer.CreditTermsDays ?? 0),
                 ValidityDays = (v.ValidTo - v.ValidFrom).Days,
                 PaymentTermsDays = v.PaymentTermsDays,
                 CustomerCreditTermsDays = customer.CreditTermsDays,

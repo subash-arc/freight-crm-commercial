@@ -17,7 +17,7 @@ import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 type Row = Record<string, unknown>
 
 const VERSION_FIELDS = ['quoteCurrencyId', 'incotermId', 'incotermPlace', 'validFrom', 'validTo', 'validityBasis',
-  'cargoReadyDate', 'termMonths', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'remarks']
+  'cargoReadyDate', 'termMonths', 'priceModel', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'managementScope', 'remarks']
 const COST_COLS = ['buyRate', 'buyCurrencyId', 'vendorId', 'buySource']
 const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'ratePeriod', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
@@ -106,11 +106,15 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
         {rights.seeCost && <div><span>Buy (base)</span><b>{fmt.money(v.totalBuyBase)}</b></div>}
         {rights.seeCost && <div><span>Margin</span><b>{fmt.money(v.marginBase)} · {fmt.pct(v.marginPct)}</b></div>}
         {setup.isFreight && <div><span>Duties / pass-through</span><b>{fmt.money(v.totalPassThroughBase)}</b></div>}
+        {v.priceModel === 'OPEN_BOOK' && <div><span>Provider costs at cost (base)</span><b>{fmt.money(v.totalPassThroughBase)}</b></div>}
         <div><span>VAT</span><b>{fmt.money(v.totalTaxQuoteCcy, ccy)}</b></div>
       </div>
 
       {v.monthlySellQuoteCcy != null && v.monthlySellQuoteCcy < minimum &&
         <p className="muted">The monthly estimate is below the minimum monthly bill of {fmt.money(minimum, ccy)}. The totals use the estimate.</p>}
+
+      {v.priceModel === 'OPEN_BOOK' &&
+        <p className="muted">Open book: the customer pays the provider costs at the buy rate, so their sell rate follows it. The margin is on the management fee only.</p>}
 
       <VersionFields bundle={b} setup={setup} editable={editable} onSave={row => act.mutate(() => quotesApi.saveVersion(versionId, row as never))} />
 
@@ -209,7 +213,7 @@ function LegCard({ leg, bundle, service, setup, editable, rights, savePart, delP
           <button className="btn small danger" onClick={() => delPart('legs', 'quoteLegId')(leg as unknown as Row)}>Remove</button>
         </span>}
       </div>
-      <RecordForm meta={setup.words('quoteLeg')} value={draft} onChange={setDraft} only={setup.fields(legFields(mode))} disabled={!editable} />
+      <RecordForm meta={setup.words('quoteLeg')} value={draft} onChange={setDraft} only={setup.fields(legFields(mode, setup.isFreight))} disabled={!editable} />
       {detail && detailRow && <DetailForm meta={setup.words(detail.entity)} fields={setup.fields(detail.fields)} row={detailRow} editable={editable} onSave={savePart(detail.part)} />}
       {hasEquipment(mode) && (
         <>
@@ -234,7 +238,7 @@ function LegCard({ leg, bundle, service, setup, editable, rights, savePart, delP
       <EditableTable meta={chargeMeta} rows={charges as unknown as Row[]} editable={editable} columns={setup.fields(CHARGE_COLS).filter(c => rights.seeCost || !COST_COLS.includes(c))}
         readOnlyColumns={['sellAmount', ...(rights.seeCost ? ['marginBase'] : []), 'taxCodeId']} lockedColumns={rights.editCost ? [] : COST_COLS}
         cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => (
-          <UomSelect freight={setup.isFreight} basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />),
+          <UomSelect freight={setup.isFreight} ofCosts={setup.hasProviderCosts} basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />),
           ratePeriod: (r, patch, disabled) => <PeriodSelect value={r.ratePeriod as string} disabled={disabled} onChange={v => patch({ ratePeriod: v })} /> }}
         newRow={() => ({ quoteLegId: leg.quoteLegId, seqNo: charges.length + 1, quantity: 1, sellCurrencyId: sellCcy, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
         onSave={savePart('charges')} onDelete={delPart('charges', 'quoteChargeId')} />

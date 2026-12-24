@@ -1071,6 +1071,11 @@
         ]
       },
       {
+        "name": "isProviderCost",
+        "label": "Cost of a provider",
+        "type": "bool"
+      },
+      {
         "name": "sortNo",
         "label": "Sort no",
         "type": "int",
@@ -2912,6 +2917,22 @@
         "name": "termMonths",
         "label": "Contract term (months)",
         "type": "int"
+      },
+      {
+        "name": "priceModel",
+        "label": "Price model",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "OPEN_BOOK",
+          "FIXED_PRICE"
+        ]
+      },
+      {
+        "name": "managementScope",
+        "label": "Scope of management",
+        "type": "text",
+        "maxLength": 1000
       },
       {
         "name": "shipperId",
@@ -6474,6 +6495,22 @@
         "name": "termMonths",
         "label": "Contract term (months)",
         "type": "int"
+      },
+      {
+        "name": "priceModel",
+        "label": "Price model",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "OPEN_BOOK",
+          "FIXED_PRICE"
+        ]
+      },
+      {
+        "name": "managementScope",
+        "label": "Scope of management",
+        "type": "text",
+        "maxLength": 1000
       },
       {
         "name": "remarks",

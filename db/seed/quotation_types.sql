@@ -21,10 +21,11 @@ DECLARE
   END;
 
   -- no unit = the usual unit of the charge code or service
-  PROCEDURE charge(p_code VARCHAR2, p_name VARCHAR2, p_basis VARCHAR2, p_sort NUMBER) IS
+  -- p_provider = 1 marks what other companies charge us for: passed on at cost on an open-book quote
+  PROCEDURE charge(p_code VARCHAR2, p_name VARCHAR2, p_basis VARCHAR2, p_sort NUMBER, p_provider NUMBER DEFAULT 0) IS
   BEGIN
-    INSERT INTO CRM_QUOTATION_TYPE_CHARGE (QUOTATION_TYPE_ID, CHARGE_CODE_ID, DISPLAY_NAME, DEFAULT_BASIS, SORT_NO, CREATED_BY_ID)
-    VALUES (v_type, (SELECT CHARGE_CODE_ID FROM CRM_CHARGE_CODE WHERE CHARGE_CODE = p_code), p_name, p_basis, p_sort, 0);
+    INSERT INTO CRM_QUOTATION_TYPE_CHARGE (QUOTATION_TYPE_ID, CHARGE_CODE_ID, DISPLAY_NAME, DEFAULT_BASIS, IS_PROVIDER_COST, SORT_NO, CREATED_BY_ID)
+    VALUES (v_type, (SELECT CHARGE_CODE_ID FROM CRM_CHARGE_CODE WHERE CHARGE_CODE = p_code), p_name, p_basis, p_provider, p_sort, 0);
   END;
 
   PROCEDURE term(p_code VARCHAR2, p_category VARCHAR2, p_text VARCHAR2) IS
@@ -86,6 +87,22 @@ BEGIN
     term('VAL-ECOM', 'VALIDITY', 'Rates are valid until the date shown and are based on the number of orders per month shown.');
     term('CON-ECOM', 'CONDITION', 'Monthly amounts are estimates. Invoices follow the actual orders, weights and storage.');
     term('EXC-ECOM', 'EXCLUSION', 'Extra delivery attempts, returns, weight above the included weight and deliveries outside the agreed zone are excluded unless shown.');
+  END IF;
+
+  add_type('MANAGED_4PL', 'Managed logistics (4PL)', 'We run the customer''s logistics with other providers, for a management fee.', 0, 50);
+  IF v_new THEN
+    service('GENERAL', 'Management', 10);
+    service('WAREHOUSE', 'Warehousing by provider', 20);
+    service('ROAD_FTL', 'Transport by provider, full vehicle', 30);
+    service('ROAD_LTL', 'Transport by provider, shared vehicle', 40);
+    service('COURIER', 'Home delivery by provider', 50);
+    charge('ADMIN', 'Management fee', 'LUMPSUM', 10);
+    charge('STOR', 'Provider storage', 'PER_PALLET', 20, 1);
+    charge('HDL', 'Provider handling', 'PER_PALLET', 30, 1);
+    charge('FRT', 'Provider transport', NULL, 40, 1);
+    term('VAL-4PL', 'VALIDITY', 'Rates are valid until the date shown. Provider rates can change until the providers are contracted.');
+    term('CON-4PL', 'CONDITION', 'Monthly amounts are estimates based on the quantities shown. Invoices follow the actual quantities and the price model agreed in this quotation.');
+    term('EXC-4PL', 'EXCLUSION', 'Services and providers outside the agreed scope of management, and insurance of the goods, are excluded unless shown.');
   END IF;
 END;
 /

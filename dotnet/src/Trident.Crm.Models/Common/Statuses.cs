@@ -64,6 +64,15 @@ public static class RoleCodes
     public const string Admin = "ADMIN";
 }
 
+/// <summary>How the costs of other companies are sold on a managed logistics quote.</summary>
+public static class PriceModel
+{
+    /// <summary>The customer pays what the provider charges us; we earn the management fee.</summary>
+    public const string OpenBook = "OPEN_BOOK";
+    /// <summary>The customer sees our price only, and the provider costs are ordinary buy rates.</summary>
+    public const string FixedPrice = "FIXED_PRICE";
+}
+
 public static class BillingBehaviour
 {
     public const string Margin = "MARGIN";

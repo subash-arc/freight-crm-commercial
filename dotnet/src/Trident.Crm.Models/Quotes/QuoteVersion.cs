@@ -22,6 +22,8 @@ public partial class QuoteVersion : AuditedEntity
     public DateTime? CargoReadyDate { get; set; }
     public int? PaymentTermsDays { get; set; }
     [Range(1, 240)] public int? TermMonths { get; set; }
+    [MaxLength(20), AllowedValues(null, "OPEN_BOOK", "FIXED_PRICE")] public string? PriceModel { get; set; }
+    [MaxLength(1000)] public string? ManagementScope { get; set; }
     public long? ShipperId { get; set; }
     public long? ConsigneeId { get; set; }
     public long? NotifyPartyId { get; set; }

@@ -24,6 +24,8 @@ public partial class QuoteTemplate : AuditedEntity
     public int? ValidityDays { get; set; }
     public int? PaymentTermsDays { get; set; }
     [Range(1, 240)] public int? TermMonths { get; set; }
+    [MaxLength(20), AllowedValues(null, "OPEN_BOOK", "FIXED_PRICE")] public string? PriceModel { get; set; }
+    [MaxLength(1000)] public string? ManagementScope { get; set; }
     [MaxLength(2000)] public string? Remarks { get; set; }
     public bool IsActive { get; set; } = true;
 }
