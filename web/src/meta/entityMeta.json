@@ -2703,6 +2703,11 @@
         "type": "int"
       },
       {
+        "name": "termMonths",
+        "label": "Contract term (months)",
+        "type": "int"
+      },
+      {
         "name": "shipperId",
         "label": "Shipper",
         "type": "number",
@@ -2787,6 +2792,18 @@
       {
         "name": "totalTaxQuoteCcy",
         "label": "Total tax quote ccy",
+        "type": "decimal",
+        "readOnly": true
+      },
+      {
+        "name": "monthlySellQuoteCcy",
+        "label": "Monthly sell quote ccy",
+        "type": "decimal",
+        "readOnly": true
+      },
+      {
+        "name": "oneOffSellQuoteCcy",
+        "label": "One off sell quote ccy",
         "type": "decimal",
         "readOnly": true
       },
@@ -4023,6 +4040,114 @@
       }
     ]
   },
+  "legWarehouse": {
+    "table": "CRM_LEG_WAREHOUSE",
+    "route": "leg-warehouse",
+    "label": "Leg Warehouse",
+    "key": "legWarehouseId",
+    "area": "quote",
+    "master": false,
+    "parent": "quoteLegId",
+    "display": null,
+    "deletable": true,
+    "fields": [
+      {
+        "name": "quoteLegId",
+        "label": "Quote leg",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quoteLeg",
+          "key": "quoteLegId",
+          "display": "quoteLegId"
+        }
+      },
+      {
+        "name": "quoteVersionId",
+        "label": "Quote version",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "quoteVersion",
+          "key": "quoteVersionId",
+          "display": "quoteVersionId"
+        }
+      },
+      {
+        "name": "locationId",
+        "label": "Warehouse",
+        "type": "number",
+        "ref": {
+          "entity": "location",
+          "key": "locationId",
+          "display": "locationName",
+          "only": {
+            "field": "locationType",
+            "values": [
+              "WAREHOUSE",
+              "FREE_ZONE",
+              "CITY"
+            ]
+          }
+        }
+      },
+      {
+        "name": "storageType",
+        "label": "Storage type",
+        "type": "string",
+        "maxLength": 20,
+        "required": true,
+        "options": [
+          "AMBIENT",
+          "TEMP_CONTROLLED",
+          "DANGEROUS_GOODS",
+          "OPEN_YARD"
+        ]
+      },
+      {
+        "name": "spaceType",
+        "label": "Space",
+        "type": "string",
+        "maxLength": 20,
+        "required": true,
+        "options": [
+          "SHARED",
+          "DEDICATED"
+        ]
+      },
+      {
+        "name": "areaSqm",
+        "label": "Area (sq m)",
+        "type": "decimal"
+      },
+      {
+        "name": "palletPositions",
+        "label": "Pallet positions",
+        "type": "int"
+      },
+      {
+        "name": "skuCount",
+        "label": "Number of SKUs",
+        "type": "int"
+      },
+      {
+        "name": "operatingHours",
+        "label": "Operating hours",
+        "type": "string",
+        "maxLength": 100
+      },
+      {
+        "name": "integrationRequired",
+        "label": "System integration needed",
+        "type": "bool"
+      },
+      {
+        "name": "minMonthlyAmount",
+        "label": "Minimum monthly bill",
+        "type": "decimal"
+      }
+    ]
+  },
   "legEquipment": {
     "table": "CRM_LEG_EQUIPMENT",
     "route": "leg-equipment",
@@ -4199,6 +4324,18 @@
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
           "LUMPSUM"
+        ]
+      },
+      {
+        "name": "ratePeriod",
+        "label": "Rate period",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "DAY",
+          "WEEK",
+          "MONTH",
+          "ONCE"
         ]
       },
       {
@@ -5385,6 +5522,18 @@
         ]
       },
       {
+        "name": "ratePeriod",
+        "label": "Rate period",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "DAY",
+          "WEEK",
+          "MONTH",
+          "ONCE"
+        ]
+      },
+      {
         "name": "rate",
         "label": "Rate",
         "type": "decimal",
@@ -6043,6 +6192,11 @@
         "type": "int"
       },
       {
+        "name": "termMonths",
+        "label": "Contract term (months)",
+        "type": "int"
+      },
+      {
         "name": "remarks",
         "label": "Remarks",
         "type": "text",
@@ -6368,6 +6522,18 @@
           "PCT_OF_VALUE",
           "PCT_OF_FREIGHT",
           "LUMPSUM"
+        ]
+      },
+      {
+        "name": "ratePeriod",
+        "label": "Rate period",
+        "type": "string",
+        "maxLength": 10,
+        "options": [
+          "DAY",
+          "WEEK",
+          "MONTH",
+          "ONCE"
         ]
       },
       {

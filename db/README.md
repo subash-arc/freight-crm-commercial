@@ -9,13 +9,14 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 
 | Order | File | What it does |
 |---|---|---|
-| 1 | `CRM_01_install.sql` | Pre-checks, then 69 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (69 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
-| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, six standard quotation templates. Also sample users and parties for testing. |
+| 1 | `CRM_01_install.sql` | Pre-checks, then 70 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (70 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
+| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, seven standard quotation templates. Also sample users and parties for testing. |
 | Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_04_upgrade_quote_templates.sql` | Only for a database installed before quotation templates: adds five tables and `CRM_TEMPLATE_PKG`, then the six standard templates. Run it after `CRM_03`; it stops before changing anything if 03 is missing. Touches no existing data. Safe to run again. |
 | Upgrade | `CRM_05_upgrade_quotation_types.sql` | Only for a database installed before quotation types: adds three tables, the quotation type on quotes, templates, margin policies and terms, six units and the code HDL, then replaces three packages. Existing quotes become Freight and customs. Run it after `CRM_04`; it stops before changing anything if 04 is missing. No row is deleted and no price changes. Safe to run again. |
+| Upgrade | `CRM_06_upgrade_warehousing.sql` | Only for a database installed before warehousing quotations: adds `CRM_LEG_WAREHOUSE`, the contract term and the rate period, the type Warehousing (3PL) with its terms and one template, then replaces three packages. Run it after `CRM_05`; it stops before changing anything if 05 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Upgrade | `CRM_07_upgrade_role_permissions.sql` | Only for a database installed before role permissions: adds `CRM_APP_FUNCTION` and `CRM_ROLE_PERMISSION` with starting permissions, renames the role Clerk to Executive, retires Supervisor (its users become Executive) and replaces `CRM_SECURITY_PKG`. Needs `CRM_05`; `CRM_06` may run before or after it. No quote or price changes. Safe to run again: permissions changed on the screen are kept. |
-| Undo | `CRM_99_rollback.sql` | Drops only the 69 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
+| Undo | `CRM_99_rollback.sql` | Drops only the 70 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
 The pre-checks stop the install before anything changes when the database is older than 12c, the schema lacks
@@ -32,15 +33,16 @@ python db/tools/build_install.py
 
 | Source file | Contents |
 |---|---|
-| `01_tables.sql` | 69 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
+| `01_tables.sql` | 70 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_05`, `CRM_07`). `CRM_03` and `CRM_04` are kept as released and no longer generated; they stop on a database that already has quotation types |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_06`, `CRM_07`). `CRM_03`, `CRM_04` and `CRM_05` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 | `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
 | `seed/quotation_types.sql` | Quotation types with their services, charge names and terms |
-| `seed/quote_templates.sql` | The six standard quotation templates, without prices |
+| `seed/quote_templates.sql` | Six standard quotation templates, without prices |
+| `seed/warehousing_template.sql` | The standard template of a 12-month warehousing contract, without prices |
 
 The build fails if any name is longer than 30 characters (the 12c limit). The schema is already deployed, so a change to
 an existing table needs its own ALTER script rather than a re-run of the install.
@@ -52,7 +54,7 @@ an existing table needs its own ALTER script rather than a re-run of the install
 | Master data | `CRM_MASTER_PKG` | COUNTRY, CURRENCY, LEGAL_ENTITY, ENTITY_CURRENCY, BRANCH, LOCATION, SERVICE_TYPE (activity), EQUIPMENT_TYPE, PACKAGE_TYPE, INCOTERM, TAX_CODE, TAX_RULE, CHARGE_CODE, QUOTATION_TYPE, QUOTATION_TYPE_SERVICE, QUOTATION_TYPE_CHARGE, HS_CODE, FX_RATE, TERM_TEMPLATE, MARGIN_POLICY, ROLE, APPROVAL_RULE, DOC_SEQUENCE |
 | Security | `CRM_SECURITY_PKG` | APP_USER, USER_ROLE, APP_FUNCTION, ROLE_PERMISSION |
 | Parties and CRM hooks | `CRM_PARTY_PKG` | PARTY, CONTACT, LEAD, OPPORTUNITY, ACTIVITY (CRM tables are thin stubs so the foreign keys exist now) |
-| Quotes | `CRM_QUOTE_PKG` | QUOTE_HEADER, QUOTE_VERSION, QUOTE_OPTION, QUOTE_CARGO_LINE, QUOTE_LEG, LEG_AIR, LEG_OCEAN, LEG_ROAD, LEG_RAIL, LEG_CUSTOMS, LEG_CUSTOMS_LINE, LEG_COURIER, LEG_EQUIPMENT, QUOTE_CHARGE, QUOTE_TERM, FX_SNAPSHOT, FX_SNAPSHOT_RATE, QUOTE_STATUS_HISTORY, QUOTE_APPROVAL, QUOTE_DOCUMENT, QUOTE_ACCEPTANCE |
+| Quotes | `CRM_QUOTE_PKG` | QUOTE_HEADER, QUOTE_VERSION, QUOTE_OPTION, QUOTE_CARGO_LINE, QUOTE_LEG, LEG_AIR, LEG_OCEAN, LEG_ROAD, LEG_RAIL, LEG_CUSTOMS, LEG_CUSTOMS_LINE, LEG_COURIER, LEG_WAREHOUSE, LEG_EQUIPMENT, QUOTE_CHARGE, QUOTE_TERM, FX_SNAPSHOT, FX_SNAPSHOT_RATE, QUOTE_STATUS_HISTORY, QUOTE_APPROVAL, QUOTE_DOCUMENT, QUOTE_ACCEPTANCE |
 | Quotation templates | `CRM_TEMPLATE_PKG` | QUOTE_TEMPLATE, TEMPLATE_LEG, TEMPLATE_EQUIPMENT, TEMPLATE_CHARGE, TEMPLATE_TERM |
 | Rates and contracts | `CRM_RATE_PKG` | CONTRACT (buy and sell), CONTRACT_RATE, RATE_MAPPING_TEMPLATE, RATE_IMPORT_BATCH, RATE_IMPORT_ROW, VENDOR_RFQ, VENDOR_RFQ_REPLY |
 | Integration | `CRM_INTEGRATION_PKG` | WEBHOOK_SUBSCRIPTION, WEBHOOK_EVENT (outbox), WEBHOOK_DELIVERY, INBOUND_MESSAGE |
@@ -107,6 +109,26 @@ When the unit is left empty, the quotation type's unit for the code applies, the
 - `ADMIN` has no rows: it may do everything except approve quotations. Users, roles, permissions and webhooks are for administrators only.
 - `CAN_APPROVE` and `CAN_SEE_BUY_RATES` on `CRM_ROLE` follow `QUOTE_APPROVAL` and `QUOTE_COST`; do not set them by hand.
 - A new role (for example Finance Manager or CFO) is data: add it, then tick its permissions. A new function needs a row in `seed/role_permissions.sql` and a check in the API.
+
+## Contracts billed by the month
+
+A quote with `TERM_MONTHS` (on the version, and on a template) is a contract; without it the quote is a single job. Freight has neither a term nor rate periods; the API clears them.
+
+`RATE_PERIOD` on `QUOTE_CHARGE`, `TEMPLATE_CHARGE` and `CONTRACT_RATE` says how often the rate is charged. The amount on a line is the amount of one month:
+
+| `RATE_PERIOD` | Amount on the line | Counts in the totals |
+|---|---|---|
+| empty | rate × quantity expected per month | every month |
+| `DAY` | rate × quantity × 30 | every month |
+| `WEEK` | rate × quantity × 52 / 12 | every month |
+| `MONTH` | rate × quantity | every month |
+| `ONCE` | rate × quantity | once |
+
+- Leg, option and version totals, tax and margin are over the whole term. `MONTHLY_SELL_QUOTE_CCY` and `ONE_OFF_SELL_QUOTE_CCY` on the version hold the two parts, before tax.
+- `DAY`, `WEEK` and `MONTH` need a term; the calculation refuses them without one.
+- On a contract the quantities are typed in and never replaced from the cargo or vehicle lines.
+- `LEG_WAREHOUSE.MIN_MONTHLY_AMOUNT` is in the quote currency and is shown only: the totals use the estimate.
+- The credit check uses the one-off part plus the running month and the months within the credit period, never more than the whole contract.
 
 ## Quotation templates
 

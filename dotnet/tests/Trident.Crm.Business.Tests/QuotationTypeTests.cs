@@ -97,4 +97,16 @@ public class QuotationTypeTests
     [InlineData("SQM", "PER_SQM")]
     public void New_units_are_read_from_rate_sheets(string text, string basis) =>
         Assert.Equal(basis, ChargeUnits.Parse(text, [])!.Value.Basis);
+
+    [Fact]
+    public void Only_types_other_than_freight_have_a_contract_term_and_rate_periods()
+    {
+        var v = new QuoteVersion { TermMonths = 12 };
+        Local.Clean(v);
+        Assert.Equal(12, v.TermMonths);
+        Assert.Equal("MONTH", Local.PeriodFor("MONTH"));
+        Freight.Clean(v);
+        Assert.Null(v.TermMonths);
+        Assert.Null(Freight.PeriodFor("MONTH"));
+    }
 }

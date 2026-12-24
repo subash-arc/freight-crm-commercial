@@ -76,6 +76,28 @@ public static class ChargeBasis
     public static bool IsPercentage(string basis) => basis is PctOfValue or PctOfFreight;
 }
 
+/// <summary>How often a rate is charged. Empty = each time it happens, with the quantity expected per month on a contract.</summary>
+public static class RatePeriod
+{
+    public const string Day = "DAY";
+    public const string Week = "WEEK";
+    public const string Month = "MONTH";
+    public const string Once = "ONCE";
+
+    private const decimal DaysPerMonth = 30m;
+
+    /// <summary>What one month costs of a rate with this period; a one-off rate counts once.</summary>
+    public static decimal PerMonth(string? period, decimal amount) => period switch
+    {
+        Day => amount * DaysPerMonth,
+        Week => amount * 52m / 12m,
+        _ => amount
+    };
+
+    /// <summary>A rate per day, week or month only has a total when the contract term is known.</summary>
+    public static bool NeedsTerm(string? period) => period is Day or Week or Month;
+}
+
 /// <summary>Webhook event names published to subscribers (Operations, CRM, finance, notifications).</summary>
 public static class CrmEvents
 {

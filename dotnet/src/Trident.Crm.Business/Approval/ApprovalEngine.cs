@@ -15,6 +15,8 @@ public sealed class ApprovalContext
     public required IReadOnlyList<ActivityMargin> Activities { get; init; }
     public decimal TotalMarginBase { get; init; }
     public decimal TotalSellBase { get; init; }
+    /// <summary>What the customer can owe at one time under this quote; null = the whole quote.</summary>
+    public decimal? CreditExposureBase { get; init; }
     public int ValidityDays { get; init; }
     public int? PaymentTermsDays { get; init; }
     public int? CustomerCreditTermsDays { get; init; }
@@ -109,8 +111,12 @@ public sealed class ApprovalEngine
             }
 
             case "CREDIT_LIMIT_BREACH":
-                return ctx.CreditLimitBase is { } limit && ctx.OutstandingBase + ctx.TotalSellBase > limit
-                    ? $"Outstanding {ctx.OutstandingBase:0.00} + quote {ctx.TotalSellBase:0.00} exceeds credit limit {limit:0.00}" : null;
+            {
+                var owed = ctx.CreditExposureBase ?? ctx.TotalSellBase;
+                var what = owed < ctx.TotalSellBase ? "unpaid share of the contract" : "quote";
+                return ctx.CreditLimitBase is { } limit && ctx.OutstandingBase + owed > limit
+                    ? $"Outstanding {ctx.OutstandingBase:0.00} + {what} {owed:0.00} exceeds credit limit {limit:0.00}" : null;
+            }
 
             case "MANUAL_BUY_RATE":
                 return ctx.HasManualBuyRate ? "Manual buy rate used" : null;

@@ -19,6 +19,7 @@ public sealed class ContractRateMatch
     public string? ChargeSide { get; set; }
     public string? Description { get; set; }
     public string Basis { get; set; } = "";
+    public string? RatePeriod { get; set; }
     public decimal Rate { get; set; }
     public long CurrencyId { get; set; }
     public string CurrencyCode { get; set; } = "";

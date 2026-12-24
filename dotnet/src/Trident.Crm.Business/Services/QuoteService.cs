@@ -38,6 +38,7 @@ public sealed class QuoteService(
     ICrudRepository<LegRail> railLegs,
     ICrudRepository<LegCustoms> customsLegs,
     ICrudRepository<LegCourier> courierLegs,
+    ICrudRepository<LegWarehouse> warehouseLegs,
     ICrudRepository<Party> parties,
     ReferenceData refData,
     QuoteAccess access,
@@ -164,6 +165,7 @@ public sealed class QuoteService(
                 ValidTo = DateTime.Today.AddDays(validityDays),
                 CargoReadyDate = req.CargoReadyDate,
                 PaymentTermsDays = template?.Template.PaymentTermsDays ?? customer.CreditTermsDays,
+                TermMonths = req.TermMonths ?? template?.Template.TermMonths,
                 Remarks = template?.Template.Remarks,
                 FxSnapshotId = await fx.TakeSnapshotAsync(entity.BaseCurrencyId, user.UserId, ct)
             };
@@ -261,6 +263,7 @@ public sealed class QuoteService(
                 case LegRoad d: await roadLegs.SaveAsync(d, userId, ct); break;
                 case LegRail d: await railLegs.SaveAsync(d, userId, ct); break;
                 case LegCourier d: await courierLegs.SaveAsync(d, userId, ct); break;
+                case LegWarehouse d: await warehouseLegs.SaveAsync(d, userId, ct); break;
                 case LegCustoms d: await customsLegs.SaveAsync(d, userId, ct); break;
             }
         }
@@ -351,7 +354,8 @@ public sealed class QuoteService(
 
     /// <summary>
     /// Fills chargeable quantity on each leg from the cargo lines and equipment, then sets the quantity of charges
-    /// whose basis follows the cargo (per chargeable kg, W/M, kg, CBM, container, truck).
+    /// whose basis follows the cargo (per chargeable kg, W/M, kg, CBM, container, truck). On a contract the quantities are
+    /// the ones expected per month, typed by the user, so they are left alone.
     /// </summary>
     private async Task ApplyChargeableQuantitiesAsync(QuoteVersionBundle b, CancellationToken ct)
     {
@@ -401,6 +405,7 @@ public sealed class QuoteService(
                     break;
             }
 
+            if (b.Version.TermMonths is not null) continue;
             foreach (var c in b.Charges.Where(c => c.QuoteLegId == leg.QuoteLegId))
             {
                 decimal? q = c.Basis switch
@@ -481,6 +486,7 @@ public sealed class QuoteService(
                 }
             }
 
+            var totalSell = (v.TotalSellBase ?? 0m) - (v.TotalPassThroughBase ?? 0m);
             var ctx = new ApprovalContext
             {
                 LegalEntityId = header.LegalEntityId,
@@ -489,7 +495,8 @@ public sealed class QuoteService(
                 CustomerSegment = customer.CustomerSegment,
                 Activities = calc.Activities,
                 TotalMarginBase = v.MarginBase ?? 0m,
-                TotalSellBase = (v.TotalSellBase ?? 0m) - (v.TotalPassThroughBase ?? 0m),
+                TotalSellBase = totalSell,
+                CreditExposureBase = QuoteCalculator.CreditExposure(totalSell, calc, v.PaymentTermsDays ?? customer.CreditTermsDays ?? 0),
                 ValidityDays = (v.ValidTo - v.ValidFrom).Days,
                 PaymentTermsDays = v.PaymentTermsDays,
                 CustomerCreditTermsDays = customer.CreditTermsDays,

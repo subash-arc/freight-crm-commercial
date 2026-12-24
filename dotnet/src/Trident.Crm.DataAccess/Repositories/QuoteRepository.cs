@@ -41,7 +41,7 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
         await using var cmd = await Session.CreateProcedureAsync(Pkg + "GET_VERSION_BUNDLE", ct);
         cmd.In("p_quote_version_id", versionId);
         string[] names = ["version", "options", "cargo", "legs", "air", "ocean", "road", "rail", "customs",
-                          "customs_lines", "courier", "equipment", "charges", "terms", "approvals"];
+                          "customs_lines", "courier", "warehouse", "equipment", "charges", "terms", "approvals"];
         var p = names.ToDictionary(n => n, n => cmd.Cursor($"p_{n}_cur"));
         await ExecuteAsync(cmd, ct);
 
@@ -60,6 +60,7 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
             Customs = await ReadCursorAsync<LegCustoms>(p["customs"], ct),
             CustomsLines = await ReadCursorAsync<LegCustomsLine>(p["customs_lines"], ct),
             Courier = await ReadCursorAsync<LegCourier>(p["courier"], ct),
+            Warehouse = await ReadCursorAsync<LegWarehouse>(p["warehouse"], ct),
             Equipment = await ReadCursorAsync<LegEquipment>(p["equipment"], ct),
             Charges = await ReadCursorAsync<QuoteCharge>(p["charges"], ct),
             Terms = await ReadCursorAsync<QuoteTerm>(p["terms"], ct),
@@ -121,6 +122,8 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
         cmd.In("p_margin_pct", v.MarginPct);
         cmd.In("p_total_sell_quote_ccy", v.TotalSellQuoteCcy);
         cmd.In("p_total_tax_quote_ccy", v.TotalTaxQuoteCcy);
+        cmd.In("p_monthly_sell_quote_ccy", v.MonthlySellQuoteCcy);
+        cmd.In("p_one_off_sell_quote_ccy", v.OneOffSellQuoteCcy);
         cmd.In("p_selected_option_id", v.SelectedOptionId);
         cmd.In("p_user_id", userId);
         await ExecuteAsync(cmd, ct);

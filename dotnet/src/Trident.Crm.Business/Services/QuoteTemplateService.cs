@@ -154,6 +154,7 @@ public sealed class QuoteTemplateService(
             {
                 c.Basis = await edit.CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct);
                 setup.EnsureOffers(codes[c.ChargeCodeId]);
+                c.RatePeriod = setup.PeriodFor(c.RatePeriod);
             }
         }
 

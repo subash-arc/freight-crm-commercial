@@ -40,7 +40,7 @@ public static class QuoteTemplates
         var details = b.Air.Select(d => (d.QuoteLegId, Row: (object)d))
             .Concat(b.Ocean.Select(d => (d.QuoteLegId, Row: (object)d))).Concat(b.Road.Select(d => (d.QuoteLegId, Row: (object)d)))
             .Concat(b.Rail.Select(d => (d.QuoteLegId, Row: (object)d))).Concat(b.Customs.Select(d => (d.QuoteLegId, Row: (object)d)))
-            .Concat(b.Courier.Select(d => (d.QuoteLegId, Row: (object)d)))
+            .Concat(b.Courier.Select(d => (d.QuoteLegId, Row: (object)d))).Concat(b.Warehouse.Select(d => (d.QuoteLegId, Row: (object)d)))
             .ToLookup(d => d.QuoteLegId, d => d.Row);
         var validity = (b.Version.ValidTo - b.Version.ValidFrom).Days;
         var own = req.ForThisCustomer;
@@ -53,7 +53,8 @@ public static class QuoteTemplates
                 LegalEntityId = header.LegalEntityId, CustomerId = own ? header.CustomerId : null,
                 QuoteType = header.QuoteType, QuotationTypeId = header.QuotationTypeId, Direction = header.Direction, QuoteCurrencyId = b.Version.QuoteCurrencyId,
                 IncotermId = b.Version.IncotermId, IncotermPlace = own ? b.Version.IncotermPlace : null,
-                ValidityDays = validity > 0 ? validity : null, PaymentTermsDays = own ? b.Version.PaymentTermsDays : null
+                ValidityDays = validity > 0 ? validity : null, PaymentTermsDays = own ? b.Version.PaymentTermsDays : null,
+                TermMonths = b.Version.TermMonths
             },
             Legs = legs.Select(l => new TemplateLegBundle
             {
@@ -71,7 +72,7 @@ public static class QuoteTemplates
                 Equipment = b.Equipment.Where(e => e.QuoteLegId == l.QuoteLegId)
                     .Select(e => new TemplateEquipment { EquipmentTypeId = e.EquipmentTypeId, Quantity = e.Quantity, Ownership = e.Ownership }).ToList(),
                 Charges = b.Charges.Where(c => c.QuoteLegId == l.QuoteLegId).OrderBy(c => c.SeqNo)
-                    .Select((c, i) => FromCharge(c, i + 1, KeepsPrice(c, req.Prices), b.Version.QuoteCurrencyId)).ToList()
+                    .Select((c, i) => FromCharge(c, i + 1, KeepsPrice(c, req.Prices), b.Version)).ToList()
             }).ToList(),
             // unchanged library terms stay linked, so later wording changes reach the template
             Terms = b.Terms.Select(t => new TemplateTerm
@@ -89,14 +90,16 @@ public static class QuoteTemplates
         _ => false
     };
 
-    private static TemplateCharge FromCharge(QuoteCharge c, int seq, bool withPrice, long quoteCurrencyId) => new()
+    private static TemplateCharge FromCharge(QuoteCharge c, int seq, bool withPrice, QuoteVersion version) => new()
     {
         SeqNo = seq, ChargeCodeId = c.ChargeCodeId, ChargeSide = c.ChargeSide, Description = c.Description, Basis = c.Basis,
-        EquipmentTypeId = c.EquipmentTypeId, Quantity = CargoUnits.Contains(c.Basis) ? 1 : c.Quantity, VendorId = c.VendorId,
+        RatePeriod = c.RatePeriod, EquipmentTypeId = c.EquipmentTypeId,
+        // on a contract every quantity is typed in, so it is kept
+        Quantity = version.TermMonths is null && CargoUnits.Contains(c.Basis) ? 1 : c.Quantity, VendorId = c.VendorId,
         BuyRate = withPrice ? c.BuyRate : null, BuyCurrencyId = c.BuyCurrencyId, BuyMinAmount = withPrice ? c.BuyMinAmount : null,
         // a price needs its currency; a line without one follows the currency of the new quote
         SellRate = withPrice ? c.SellRate : null, SellMinAmount = withPrice ? c.SellMinAmount : null,
-        SellCurrencyId = (withPrice && (c.SellRate ?? c.SellMinAmount) is not null) || c.SellCurrencyId != quoteCurrencyId ? c.SellCurrencyId : null,
+        SellCurrencyId = (withPrice && (c.SellRate ?? c.SellMinAmount) is not null) || c.SellCurrencyId != version.QuoteCurrencyId ? c.SellCurrencyId : null,
         BillingBehaviour = c.BillingBehaviour, PriceDisplay = c.PriceDisplay, BundleGroup = c.BundleGroup,
         ChargeStatus = c.ChargeStatus, FreightTerms = c.FreightTerms
     };
@@ -105,7 +108,7 @@ public static class QuoteTemplates
     public static QuoteCharge ToCharge(TemplateCharge c, string templateName, long legId, long versionId, long quoteCurrencyId) => new()
     {
         QuoteLegId = legId, QuoteVersionId = versionId, SeqNo = c.SeqNo, ChargeCodeId = c.ChargeCodeId, ChargeSide = c.ChargeSide,
-        Description = c.Description, Basis = c.Basis ?? "", EquipmentTypeId = c.EquipmentTypeId, Quantity = c.Quantity, VendorId = c.VendorId,
+        Description = c.Description, Basis = c.Basis ?? "", RatePeriod = c.RatePeriod, EquipmentTypeId = c.EquipmentTypeId, Quantity = c.Quantity, VendorId = c.VendorId,
         BuyRate = c.BuyRate, BuyCurrencyId = c.BuyCurrencyId, BuyMinAmount = c.BuyMinAmount,
         BuySource = c.BuyRate is null ? null : "MANUAL", BuySourceRef = c.BuyRate is null ? null : SourceRef(templateName),
         SellRate = c.SellRate, SellCurrencyId = c.SellCurrencyId ?? quoteCurrencyId, SellMinAmount = c.SellMinAmount,

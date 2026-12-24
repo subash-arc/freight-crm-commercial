@@ -5,11 +5,11 @@ import type { QuoteLeg, ServiceType } from '../api/types'
 import { metaOf, type EntityMeta } from '../meta/meta'
 import { useCan } from '../meta/permissions'
 import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
-import { DETAIL, LEG_FIELDS, hasEquipment } from '../meta/legFields'
+import { DETAIL, hasEquipment, legFields } from '../meta/legFields'
 import SaveAsTemplate from './SaveAsTemplate'
 import { RecordForm } from '../components/RecordForm'
 import { EditableTable } from '../components/EditableTable'
-import { chargeCell, vehicleCell } from '../components/typeCells'
+import { PeriodSelect, chargeCell, vehicleCell } from '../components/typeCells'
 import { UomSelect } from '../components/UomSelect'
 import { useLookup, useLookupMap } from '../components/hooks'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
@@ -17,10 +17,12 @@ import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 type Row = Record<string, unknown>
 
 const VERSION_FIELDS = ['quoteCurrencyId', 'incotermId', 'incotermPlace', 'validFrom', 'validTo', 'validityBasis',
-  'cargoReadyDate', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'remarks']
+  'cargoReadyDate', 'termMonths', 'paymentTermsDays', 'shipperId', 'consigneeId', 'notifyPartyId', 'remarks']
 const COST_COLS = ['buyRate', 'buyCurrencyId', 'vendorId', 'buySource']
-const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
+const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'ratePeriod', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId', 'buySource',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
+
+const MONTHLY: Record<string, string> = { sellAmount: 'Sell per month (or once)', marginBase: 'Margin per month (or once)' }
 
 export default function VersionEditor({ versionId, quotationTypeId, rights, onChanged }: {
   versionId: number; quotationTypeId: number; rights: QuoteRights; onChanged: () => void
@@ -57,6 +59,9 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
   const withCustomer = v.versionStatus === 'SENT' || v.versionStatus === 'COUNTERED'
   const svc = new Map((services.data ?? []).map(s => [s.serviceTypeId!, s]))
   const ccy = currencies.get(v.quoteCurrencyId) ?? ''
+  const priced = b.options.find(o => o.isSelected) ?? b.options[0]
+  const minimum = b.legs.filter(l => l.quoteOptionId === priced?.quoteOptionId)
+    .reduce((sum, l) => sum + (b.warehouse.find(w => w.quoteLegId === l.quoteLegId)?.minMonthlyAmount ?? 0), 0)
 
   return (
     <div className="stack">
@@ -92,13 +97,20 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
       {savingTemplate && <SaveAsTemplate versionId={versionId} freight={setup.isFreight} onClose={() => setSavingTemplate(false)} />}
 
       <div className="totals">
-        <div><span>Sell</span><b>{fmt.money(v.totalSellQuoteCcy, ccy)}</b></div>
+        {v.termMonths != null && <>
+          <div><span>Per month (estimate)</span><b>{fmt.money(v.monthlySellQuoteCcy, ccy)}</b></div>
+          <div><span>One-off</span><b>{fmt.money(v.oneOffSellQuoteCcy, ccy)}</b></div>
+        </>}
+        <div><span>{v.termMonths != null ? `Sell over ${v.termMonths} month${v.termMonths === 1 ? '' : 's'}` : 'Sell'}</span><b>{fmt.money(v.totalSellQuoteCcy, ccy)}</b></div>
         <div><span>Sell (base)</span><b>{fmt.money(v.totalSellBase)}</b></div>
         {rights.seeCost && <div><span>Buy (base)</span><b>{fmt.money(v.totalBuyBase)}</b></div>}
         {rights.seeCost && <div><span>Margin</span><b>{fmt.money(v.marginBase)} · {fmt.pct(v.marginPct)}</b></div>}
         {setup.isFreight && <div><span>Duties / pass-through</span><b>{fmt.money(v.totalPassThroughBase)}</b></div>}
         <div><span>VAT</span><b>{fmt.money(v.totalTaxQuoteCcy, ccy)}</b></div>
       </div>
+
+      {v.monthlySellQuoteCcy != null && v.monthlySellQuoteCcy < minimum &&
+        <p className="muted">The monthly estimate is below the minimum monthly bill of {fmt.money(minimum, ccy)}. The totals use the estimate.</p>}
 
       <VersionFields bundle={b} setup={setup} editable={editable} onSave={row => act.mutate(() => quotesApi.saveVersion(versionId, row as never))} />
 
@@ -160,6 +172,10 @@ function LegCard({ leg, bundle, service, setup, editable, rights, savePart, delP
   const parent = bundle.legs.find(l => l.quoteLegId === leg.parentLegId)
   const charges = bundle.charges.filter(c => c.quoteLegId === leg.quoteLegId)
   const sellCcy = bundle.version.quoteCurrencyId
+  const words = setup.words('quoteCharge')
+  // on a contract a line holds one month; only lines charged once hold their full amount
+  const chargeMeta = bundle.version.termMonths == null ? words
+    : { ...words, fields: words.fields.map(f => (MONTHLY[f.name] ? { ...f, label: MONTHLY[f.name] } : f)) }
 
   return (
     <div className="leg">
@@ -173,7 +189,7 @@ function LegCard({ leg, bundle, service, setup, editable, rights, savePart, delP
           <button className="btn small danger" onClick={() => delPart('legs', 'quoteLegId')(leg as unknown as Row)}>Remove</button>
         </span>}
       </div>
-      <RecordForm meta={setup.words('quoteLeg')} value={draft} onChange={setDraft} only={setup.fields(LEG_FIELDS)} disabled={!editable} />
+      <RecordForm meta={setup.words('quoteLeg')} value={draft} onChange={setDraft} only={setup.fields(legFields(mode))} disabled={!editable} />
       {detail && detailRow && <DetailForm meta={setup.words(detail.entity)} fields={setup.fields(detail.fields)} row={detailRow} editable={editable} onSave={savePart(detail.part)} />}
       {hasEquipment(mode) && (
         <>
@@ -195,10 +211,11 @@ function LegCard({ leg, bundle, service, setup, editable, rights, savePart, delP
         </>
       )}
       <h4>Charges</h4>
-      <EditableTable meta={setup.words('quoteCharge')} rows={charges as unknown as Row[]} editable={editable} columns={setup.fields(CHARGE_COLS).filter(c => rights.seeCost || !COST_COLS.includes(c))}
+      <EditableTable meta={chargeMeta} rows={charges as unknown as Row[]} editable={editable} columns={setup.fields(CHARGE_COLS).filter(c => rights.seeCost || !COST_COLS.includes(c))}
         readOnlyColumns={['sellAmount', ...(rights.seeCost ? ['marginBase'] : []), 'taxCodeId']} lockedColumns={rights.editCost ? [] : COST_COLS}
         cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => (
-          <UomSelect freight={setup.isFreight} basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />) }}
+          <UomSelect freight={setup.isFreight} basis={r.basis as string} equipmentTypeId={r.equipmentTypeId as number} disabled={disabled} onChange={patch} />),
+          ratePeriod: (r, patch, disabled) => <PeriodSelect value={r.ratePeriod as string} disabled={disabled} onChange={v => patch({ ratePeriod: v })} /> }}
         newRow={() => ({ quoteLegId: leg.quoteLegId, seqNo: charges.length + 1, quantity: 1, sellCurrencyId: sellCcy, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
         onSave={savePart('charges')} onDelete={delPart('charges', 'quoteChargeId')} />
     </div>
