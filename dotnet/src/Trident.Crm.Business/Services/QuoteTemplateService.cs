@@ -155,6 +155,11 @@ public sealed class QuoteTemplateService(
                 c.Basis = await edit.CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct);
                 setup.EnsureOffers(codes[c.ChargeCodeId]);
                 c.RatePeriod = setup.PeriodFor(c.RatePeriod);
+                if (setup.ProviderCosts.Count == 0) continue;
+                var isProviderCost = setup.ProviderCosts.Contains(c.ChargeCodeId);
+                ManagedPricing.EnsureFits(c.Description ?? $"{setup.NameOf(st)}, charge line {c.SeqNo}", isProviderCost, t.PriceModel, c.Basis, c.RatePeriod, c.BuyRate, c.SellRate);
+                if (isProviderCost && t.PriceModel == PriceModel.OpenBook)
+                    (c.SellRate, c.SellCurrencyId, c.SellMinAmount) = c.BuyRate is null ? (null, null, null) : (c.BuyRate, c.BuyCurrencyId, c.BuyMinAmount);
             }
         }
 

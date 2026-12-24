@@ -10,7 +10,7 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 | Order | File | What it does |
 |---|---|---|
 | 1 | `CRM_01_install.sql` | Pre-checks, then 75 tables, foreign keys with indexes, and 9 packages. Ends by listing counts (75 tables, 9 packages, 9 bodies) and any invalid objects (expect none). |
-| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, eight standard quotation templates. Also sample users and parties for testing. |
+| 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, nine standard quotation templates. Also sample users and parties for testing. |
 | Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_04_upgrade_quote_templates.sql` | Only for a database installed before quotation templates: adds five tables and `CRM_TEMPLATE_PKG`, then the six standard templates. Run it after `CRM_03`; it stops before changing anything if 03 is missing. Touches no existing data. Safe to run again. |
 | Upgrade | `CRM_05_upgrade_quotation_types.sql` | Only for a database installed before quotation types: adds three tables, the quotation type on quotes, templates, margin policies and terms, six units and the code HDL, then replaces three packages. Existing quotes become Freight and customs. Run it after `CRM_04`; it stops before changing anything if 04 is missing. No row is deleted and no price changes. Safe to run again. |
@@ -18,6 +18,7 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 | Upgrade | `CRM_07_upgrade_role_permissions.sql` | Only for a database installed before role permissions: adds `CRM_APP_FUNCTION` and `CRM_ROLE_PERMISSION` with starting permissions, renames the role Clerk to Executive, retires Supervisor (its users become Executive) and replaces `CRM_SECURITY_PKG`. Needs `CRM_05`; `CRM_06` may run before or after it. No quote or price changes. Safe to run again: permissions changed on the screen are kept. |
 | Upgrade | `CRM_08_upgrade_ecommerce.sql` | Only for a database installed before e-commerce quotations: adds four delivery columns to `CRM_LEG_COURIER`, the type Local e-commerce with its terms and one template, then replaces `CRM_QUOTE_PKG`. Run it after `CRM_06`; it stops before changing anything if 06 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Upgrade | `CRM_09_upgrade_departments.sql` | Only for a database installed before department approvals: adds five department and delegation tables and the columns that go with them, `CRM_APPROVAL_PKG`, the seven departments and the new approval steps, then replaces `CRM_QUOTE_PKG`. The line manager step is switched off, not deleted. Run it after `CRM_07` and `CRM_08`, with the API stopped; safe to run twice. |
+| Upgrade | `CRM_10_upgrade_managed_logistics.sql` | Only for a database installed before managed logistics quotations: adds the price model and scope of management to quotes and templates, marks provider costs per quotation type, adds the type Managed logistics (4PL) with its terms, departments and one template, then replaces `CRM_MASTER_PKG`, `CRM_QUOTE_PKG` and `CRM_TEMPLATE_PKG`. Run it after `CRM_09`, with the API stopped; it stops before changing anything if 09 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Undo | `CRM_99_rollback.sql` | Drops only the 75 tables and 9 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
@@ -39,7 +40,7 @@ python db/tools/build_install.py
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_09`). `CRM_03` to `CRM_06` and `CRM_08` are kept as released and no longer generated; they stop on a database that is already past them |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_10`). `CRM_03` to `CRM_06`, `CRM_08` and `CRM_09` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 | `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
 | `seed/departments.sql` | Departments, the services they answer for, approval steps and delegation rules |
@@ -47,6 +48,7 @@ python db/tools/build_install.py
 | `seed/quote_templates.sql` | Six standard quotation templates, without prices |
 | `seed/warehousing_template.sql` | The standard template of a 12-month warehousing contract, without prices |
 | `seed/ecommerce_template.sql` | The standard template of a 12-month e-commerce contract, without prices |
+| `seed/managed_logistics.sql` | The departments of managed logistics services, and its standard 12-month template, without prices |
 
 The build fails if any name is longer than 30 characters (the 12c limit). The schema is already deployed, so a change to
 an existing table needs its own ALTER script rather than a re-run of the install.
@@ -149,6 +151,19 @@ A quote with `TERM_MONTHS` (on the version, and on a template) is a contract; wi
 - On a contract the quantities are typed in and never replaced from the cargo or vehicle lines.
 - `LEG_WAREHOUSE.MIN_MONTHLY_AMOUNT` is in the quote currency and is shown only: the totals use the estimate.
 - The credit check uses the one-off part plus the running month and the months within the credit period, never more than the whole contract.
+
+## Managed logistics (4PL)
+
+`IS_PROVIDER_COST` on `QUOTATION_TYPE_CHARGE` marks the charges that are the costs of other companies: provider storage, handling and transport on Managed logistics (4PL). A type with such charges has a `PRICE_MODEL` and a `MANAGEMENT_SCOPE` on the version and on a template; on every other type the API clears both.
+
+| `PRICE_MODEL` | Provider costs | Margin |
+|---|---|---|
+| `OPEN_BOOK` (the default) | Sold at the buy rate, in the buy currency. The API sets the sell side, `AT_COST` and `IS_PASS_THROUGH` each time a line is saved or the quote is calculated | On the management fee only |
+| `FIXED_PRICE` | Ordinary lines with their own sell rate | On every line |
+
+- A fee with the unit `PCT_OF_FREIGHT` (shown as "% of provider costs") gets its quantity from the included provider costs of the same option: the monthly costs, or the one-off costs for a fee charged once. It is refused at a fixed price, where the customer does not see the costs.
+- Open-book provider costs are in `TOTAL_PASS_THROUGH_BASE` and out of the margin %, but the credit check counts them, because the customer owes them to us. Duties and import VAT stay out of the credit check.
+- An approver reads the amount passed on at cost in the text of the approval step.
 
 ## Quotation templates
 

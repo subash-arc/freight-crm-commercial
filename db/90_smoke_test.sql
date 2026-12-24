@@ -24,7 +24,7 @@ BEGIN
   CRM_QUOTE_PKG.SAVE_QUOTE_HEADER(v_hdr, v_hrv, v_no, v_ent, NULL, NULL, v_cust, NULL, v_user, v_user,
     'SPOT', id_of(q'[SELECT QUOTATION_TYPE_ID FROM CRM_QUOTATION_TYPE WHERE TYPE_CODE = 'FREIGHT']'), 'IMPORT', 'OCEAN_FCL+CUSTOMS', 'PO-1', 'EMAIL', SYSTIMESTAMP, v_user);
   CRM_QUOTE_PKG.SAVE_QUOTE_VERSION(v_ver, v_vrv, v_hdr, 1, NULL, NULL, NULL, NULL, v_aed, TRUNC(SYSDATE), TRUNC(SYSDATE) + 14,
-    NULL, NULL, 30, NULL, NULL, NULL, NULL, NULL, NULL, v_user);
+    NULL, NULL, 30, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, v_user);
   CRM_QUOTE_PKG.SAVE_QUOTE_OPTION(v_opt, v_orv, v_ver, 'A', 'Via Jebel Ali', 22, NULL, 1, 1, NULL, NULL, NULL, NULL, v_user);
 
   CRM_QUOTE_PKG.SAVE_QUOTE_LEG(v_leg1, v_l1rv, v_ver, v_opt, 1,

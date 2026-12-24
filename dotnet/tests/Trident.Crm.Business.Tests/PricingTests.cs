@@ -303,7 +303,7 @@ public class QuoteCalculatorTests
     {
         var b = Contract(term);
         var r = QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>());
-        Assert.Equal(expected, QuoteCalculator.CreditExposure(b.Version.TotalSellBase!.Value, r, creditDays));
+        Assert.Equal(expected, QuoteCalculator.CreditExposure(r, creditDays));
     }
 
     [Fact]
@@ -311,6 +311,6 @@ public class QuoteCalculatorTests
     {
         var b = Bundle(Line(100, "PER_SHIPMENT", 1, 80, Aed, 100, Aed));
         var r = QuoteCalculator.Calculate(b, Fx(), new Dictionary<long, decimal>());
-        Assert.Equal(100m, QuoteCalculator.CreditExposure(100m, r, 60));
+        Assert.Equal(100m, QuoteCalculator.CreditExposure(r, 60));
     }
 }

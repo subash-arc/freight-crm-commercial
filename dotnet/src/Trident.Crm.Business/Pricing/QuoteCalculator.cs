@@ -10,9 +10,12 @@ public sealed record ActivityMargin(long ServiceTypeId, decimal SellBase, decima
     public decimal? MarginPct => SellBase == 0 ? null : Money.Round(MarginBase / SellBase * 100m, 4);
 }
 
-/// <summary>Monthly and one-off sell amounts in base currency are without pass-through lines; monthly is null without a contract term.</summary>
+/// <summary>
+/// Owed, monthly and one-off sell amounts are in base currency and are what the customer owes us: all lines except duties and
+/// import VAT, over the whole term, per month and once. Monthly is null without a contract term.
+/// </summary>
 public sealed record QuoteCalculationResult(long? PricedOptionId, IReadOnlyList<ActivityMargin> Activities,
-    decimal? MonthlySellBase = null, decimal OneOffSellBase = 0m);
+    decimal? MonthlySellBase = null, decimal OneOffSellBase = 0m, decimal OwedSellBase = 0m);
 
 /// <summary>
 /// Prices every charge line and rolls totals up to leg, option and version, in place on the bundle.
@@ -30,7 +33,8 @@ public sealed record QuoteCalculationResult(long? PricedOptionId, IReadOnlyList<
 /// </summary>
 public static class QuoteCalculator
 {
-    public static QuoteCalculationResult Calculate(QuoteVersionBundle b, FxTable fx, IReadOnlyDictionary<long, decimal> taxRatePctById)
+    public static QuoteCalculationResult Calculate(QuoteVersionBundle b, FxTable fx, IReadOnlyDictionary<long, decimal> taxRatePctById,
+        IReadOnlySet<long>? providerCosts = null)
     {
         var legService = b.Legs.ToDictionary(l => l.QuoteLegId!.Value, l => l.ServiceTypeId);
         var term = b.Version.TermMonths;
@@ -107,19 +111,21 @@ public static class QuoteCalculator
             .GroupBy(c => legService[c.QuoteLegId])
             .Select(g => new ActivityMargin(g.Key, Money.Round(g.Sum(c => Times(c, term) * (c.SellAmountBase ?? 0m))), Money.Round(g.Sum(c => Times(c, term) * (c.MarginBase ?? 0m)))))
             .ToList();
-        var earning = pricedLines.Where(c => !IsPassThrough(c)).ToList();
+        // provider costs passed on at cost earn nothing, but the customer still owes them to us
+        var owed = pricedLines.Where(c => !IsPassThrough(c) || providerCosts?.Contains(c.ChargeCodeId) == true).ToList();
         return new QuoteCalculationResult(priced.QuoteOptionId, activities,
-            term is null ? null : SellBase(earning.Where(c => !IsOneOff(c))), SellBase(earning.Where(IsOneOff)));
+            term is null ? null : SellBase(owed.Where(c => !IsOneOff(c))), SellBase(owed.Where(IsOneOff)),
+            Money.Round(owed.Sum(c => Times(c, term) * (c.SellAmountBase ?? 0m))));
     }
 
     /// <summary>
     /// What the customer can owe at one time, for the credit check. A single job is owed in full. A contract is billed month by
     /// month, so it is the one-off part, the month being worked and the months the credit period lets run unpaid.
     /// </summary>
-    public static decimal CreditExposure(decimal totalSellBase, QuoteCalculationResult calc, int creditDays) =>
+    public static decimal CreditExposure(QuoteCalculationResult calc, int creditDays) =>
         calc.MonthlySellBase is { } monthly
-            ? Math.Min(totalSellBase, Money.Round(calc.OneOffSellBase + monthly * (1m + creditDays / 30m)))
-            : totalSellBase;
+            ? Math.Min(calc.OwedSellBase, Money.Round(calc.OneOffSellBase + monthly * (1m + creditDays / 30m)))
+            : calc.OwedSellBase;
 
     /// <summary>The amount of a line, never below the minimum. A rate per day or week gives the amount of one month.</summary>
     public static decimal LineAmount(string basis, decimal quantity, decimal rate, decimal? minimum, string? ratePeriod = null)

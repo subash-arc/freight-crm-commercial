@@ -54,7 +54,7 @@ public static class QuoteTemplates
                 QuoteType = header.QuoteType, QuotationTypeId = header.QuotationTypeId, Direction = header.Direction, QuoteCurrencyId = b.Version.QuoteCurrencyId,
                 IncotermId = b.Version.IncotermId, IncotermPlace = own ? b.Version.IncotermPlace : null,
                 ValidityDays = validity > 0 ? validity : null, PaymentTermsDays = own ? b.Version.PaymentTermsDays : null,
-                TermMonths = b.Version.TermMonths
+                TermMonths = b.Version.TermMonths, PriceModel = b.Version.PriceModel, ManagementScope = own ? b.Version.ManagementScope : null
             },
             Legs = legs.Select(l => new TemplateLegBundle
             {
@@ -94,8 +94,8 @@ public static class QuoteTemplates
     {
         SeqNo = seq, ChargeCodeId = c.ChargeCodeId, ChargeSide = c.ChargeSide, Description = c.Description, Basis = c.Basis,
         RatePeriod = c.RatePeriod, EquipmentTypeId = c.EquipmentTypeId,
-        // on a contract every quantity is typed in, so it is kept
-        Quantity = version.TermMonths is null && CargoUnits.Contains(c.Basis) ? 1 : c.Quantity, VendorId = c.VendorId,
+        // on a contract every quantity is typed in, so it is kept, except the provider costs a fee is worked out on
+        Quantity = (version.TermMonths is null && CargoUnits.Contains(c.Basis)) || (version.PriceModel is not null && c.Basis == ChargeBasis.PctOfFreight) ? 1 : c.Quantity, VendorId = c.VendorId,
         BuyRate = withPrice ? c.BuyRate : null, BuyCurrencyId = c.BuyCurrencyId, BuyMinAmount = withPrice ? c.BuyMinAmount : null,
         // a price needs its currency; a line without one follows the currency of the new quote
         SellRate = withPrice ? c.SellRate : null, SellMinAmount = withPrice ? c.SellMinAmount : null,

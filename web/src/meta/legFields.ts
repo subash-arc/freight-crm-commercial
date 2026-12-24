@@ -6,7 +6,7 @@ const LEG_FIELDS = ['originLocationId', 'destinationLocationId', 'pickupAddress'
 
 /** Work done in one place has no route. */
 const ROUTE = new Set(['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays'])
-export const legFields = (mode?: string) => (mode === 'WAREHOUSE' || mode === 'INSURANCE' ? LEG_FIELDS.filter(f => !ROUTE.has(f)) : LEG_FIELDS)
+export const legFields = (mode?: string, freight = true) => (mode === 'WAREHOUSE' || mode === 'INSURANCE' || (!freight && mode === 'GENERAL') ? LEG_FIELDS.filter(f => !ROUTE.has(f)) : LEG_FIELDS)
 
 export const DETAIL: Record<string, { part: VersionPart; entity: string; fields: string[] }> = {
   AIR: { part: 'air', entity: 'legAir', fields: ['airlineId', 'routing', 'serviceLevel', 'volumetricDivisor', 'actualWeightKg', 'volumeWeightKg', 'chargeableWeightKg', 'weightBreak'] },

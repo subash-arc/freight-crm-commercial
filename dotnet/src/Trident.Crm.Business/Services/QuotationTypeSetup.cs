@@ -1,4 +1,5 @@
 using Trident.Crm.Business.Common;
+using Trident.Crm.Models.Common;
 using Trident.Crm.Models.MasterData;
 using Trident.Crm.Models.Quotes;
 using Trident.Crm.Models.Templates;
@@ -35,6 +36,9 @@ public sealed record QuotationTypeSetup(QuotationType Type, IReadOnlyList<Quotat
     /// <summary>The unit this type usually charges the code by; null = the usual unit of the code or service.</summary>
     public string? BasisFor(long chargeCodeId) => Charges.FirstOrDefault(c => c.ChargeCodeId == chargeCodeId)?.DefaultBasis;
 
+    /// <summary>The charge codes that hold what other companies charge us. A type that has them is quoted open book or at a fixed price.</summary>
+    public IReadOnlySet<long> ProviderCosts { get; } = Charges.Where(c => c.IsProviderCost).Select(c => c.ChargeCodeId).ToHashSet();
+
     /// <summary>Freight is priced per job, so only the other types have rates per day, week or month.</summary>
     public string? PeriodFor(string? ratePeriod) => Type.IsFreight ? null : ratePeriod;
 
@@ -44,6 +48,7 @@ public sealed record QuotationTypeSetup(QuotationType Type, IReadOnlyList<Quotat
     /// <summary>Clears what the type does not have: a contract term on freight; Incoterm, shipper, consignee and notify party on the rest.</summary>
     public void Clean(QuoteVersion v)
     {
+        (v.PriceModel, v.ManagementScope) = ManagementOf(v.PriceModel, v.ManagementScope);
         if (Type.IsFreight)
         {
             v.TermMonths = null;
@@ -55,6 +60,7 @@ public sealed record QuotationTypeSetup(QuotationType Type, IReadOnlyList<Quotat
 
     public void Clean(QuoteTemplate t)
     {
+        (t.PriceModel, t.ManagementScope) = ManagementOf(t.PriceModel, t.ManagementScope);
         if (Type.IsFreight)
         {
             t.TermMonths = null;
@@ -64,4 +70,7 @@ public sealed record QuotationTypeSetup(QuotationType Type, IReadOnlyList<Quotat
         t.IncotermId = null;
         t.IncotermPlace = null;
     }
+
+    private (string?, string?) ManagementOf(string? priceModel, string? scope) =>
+        ProviderCosts.Count == 0 ? (null, null) : (string.IsNullOrEmpty(priceModel) ? PriceModel.OpenBook : priceModel, scope);
 }

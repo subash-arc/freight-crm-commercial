@@ -17,7 +17,7 @@ namespace Trident.Crm.Business.Services;
 /// </summary>
 public sealed class QuoteEditService(IServiceProvider sp, QuoteAccess access, ReferenceData refData)
 {
-    private readonly Dictionary<long, QuotationTypeSetup> _typeOfVersion = new();
+    private readonly Dictionary<long, (QuotationTypeSetup Setup, string? PriceModel)> _typeOfVersion = new();
 
     /// <summary>URL segment → entity type for the version's child collections.</summary>
     public static readonly IReadOnlyDictionary<string, Type> Parts = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
@@ -49,7 +49,7 @@ public sealed class QuoteEditService(IServiceProvider sp, QuoteAccess access, Re
         v.ParentVersionId = current.ParentVersionId;
         v.RevisionReason ??= current.RevisionReason;
         v.FxSnapshotId = current.FxSnapshotId; // changed only by refresh-fx
-        (await QuotationTypeOfAsync(current.QuoteVersionId!.Value, ct)).Clean(v);
+        (await QuotationTypeOfAsync(current.QuoteVersionId!.Value, ct)).Setup.Clean(v);
         if (v.ValidTo < v.ValidFrom) throw new BusinessRuleException("Valid to must be on or after valid from.");
         var saved = await repo.SaveAsync(v, user.UserId, ct);
         if (!user.Can(AppFunctions.QuoteCost, PermissionAction.View, header.LegalEntityId)) QuotePermissions.HideCost(saved);
@@ -85,20 +85,20 @@ public sealed class QuoteEditService(IServiceProvider sp, QuoteAccess access, Re
         return saved;
     }
 
-    /// <summary>The quotation type of the quote a version belongs to.</summary>
-    private async Task<QuotationTypeSetup> QuotationTypeOfAsync(long versionId, CancellationToken ct)
+    /// <summary>The quotation type of the quote a version belongs to, and the price model of the version.</summary>
+    private async Task<(QuotationTypeSetup Setup, string? PriceModel)> QuotationTypeOfAsync(long versionId, CancellationToken ct)
     {
         if (_typeOfVersion.TryGetValue(versionId, out var hit)) return hit;
         var version = await sp.GetRequiredService<ICrudRepository<QuoteVersion>>().GetAsync(versionId, ct) ?? throw new NotFoundException("Quote version not found.");
         var header = await sp.GetRequiredService<ICrudRepository<QuoteHeader>>().GetAsync(version.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
-        return _typeOfVersion[versionId] = await refData.QuotationTypeAsync(header.QuotationTypeId, ct);
+        return _typeOfVersion[versionId] = (await refData.QuotationTypeAsync(header.QuotationTypeId, ct), version.PriceModel);
     }
 
     /// <summary>A leg may only take a service its quotation type offers. A leg that already has the service stays editable.</summary>
     private async Task CheckServiceOfferedAsync(QuoteLeg leg, CancellationToken ct)
     {
         if (!(await refData.ServiceTypesAsync(ct)).TryGetValue(leg.ServiceTypeId, out var st)) throw new BusinessRuleException("Unknown service type.");
-        var setup = await QuotationTypeOfAsync(leg.QuoteVersionId, ct);
+        var (setup, _) = await QuotationTypeOfAsync(leg.QuoteVersionId, ct);
         if (setup.Offers(st)) return;
         var before = leg.QuoteLegId is { } id ? await sp.GetRequiredService<ICrudRepository<QuoteLeg>>().GetAsync(id, ct) : null;
         if (before?.ServiceTypeId != leg.ServiceTypeId) setup.EnsureOffers(st);
@@ -181,12 +181,9 @@ public sealed class QuoteEditService(IServiceProvider sp, QuoteAccess access, Re
                    ?? throw new BusinessRuleException("Unknown charge code.");
         if (c.QuoteChargeId is null && !code.IsActive)
             throw new BusinessRuleException($"Charge code {code.Code} is no longer in use.");
-        var setup = await QuotationTypeOfAsync(c.QuoteVersionId, ct);
-        if (!setup.Offers(code))
-        {
-            var before = c.QuoteChargeId is { } id ? await sp.GetRequiredService<ICrudRepository<QuoteCharge>>().GetAsync(id, ct) : null;
-            if (before?.ChargeCodeId != c.ChargeCodeId) setup.EnsureOffers(code);
-        }
+        var (setup, priceModel) = await QuotationTypeOfAsync(c.QuoteVersionId, ct);
+        var before = c.QuoteChargeId is { } id ? await sp.GetRequiredService<ICrudRepository<QuoteCharge>>().GetAsync(id, ct) : null;
+        if (!setup.Offers(code) && before?.ChargeCodeId != c.ChargeCodeId) setup.EnsureOffers(code);
         c.Basis = await CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct) ?? "";
         c.RatePeriod = setup.PeriodFor(c.RatePeriod);
         QuoteCalculator.EnsureBuyCurrency(c.BuyRate, c.BuyCurrencyId, c.Description ?? code.ChargeName);
@@ -205,6 +202,9 @@ public sealed class QuoteEditService(IServiceProvider sp, QuoteAccess access, Re
             c.SellRate = c.BuyRate;              // at cost: sell what we pay
             c.SellCurrencyId = c.BuyCurrencyId!.Value;
         }
+        // on an open-book line the sell rate came from the buy rate, so removing the buy rate removes both
+        if (priceModel == PriceModel.OpenBook && c.BuyRate is null && before?.BuyRate is not null && c.SellRate == before.SellRate) c.SellRate = null;
+        ManagedPricing.ApplyToLine(c, priceModel, setup.ProviderCosts);
     }
 
     /// <summary>The usual unit of the leg's service (container for FCL, W/M for LCL, chargeable kg for air...).</summary>

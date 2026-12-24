@@ -17,7 +17,7 @@ import { ErrorBox, Section } from '../components/ui'
 type Row = Record<string, unknown>
 
 const HEADER_FIELDS = ['templateName', 'description', 'legalEntityId', 'customerId', 'quoteType', 'direction', 'quoteCurrencyId',
-  'incotermId', 'incotermPlace', 'validityDays', 'termMonths', 'paymentTermsDays', 'remarks']
+  'incotermId', 'incotermPlace', 'validityDays', 'termMonths', 'priceModel', 'paymentTermsDays', 'managementScope', 'remarks']
 const CHARGE_COLS = ['chargeCodeId', 'chargeSide', 'description', 'basis', 'ratePeriod', 'quantity', 'buyRate', 'buyCurrencyId', 'vendorId',
   'sellRate', 'sellCurrencyId', 'chargeStatus', 'billingBehaviour', 'priceDisplay']
 const BUY_COLS = ['buyRate', 'buyCurrencyId', 'vendorId']
@@ -140,7 +140,7 @@ function LegEditor({ value, all, services, setup, editable, showBuy, onChange, o
       <h4>Charges</h4>
       <LocalTable<TemplateCharge> meta={setup.words('templateCharge')} rows={charges} editable={editable}
         columns={setup.fields(showBuy ? CHARGE_COLS : CHARGE_COLS.filter(c => !BUY_COLS.includes(c)))}
-        cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => <UomSelect freight={setup.isFreight} basis={r.basis} equipmentTypeId={r.equipmentTypeId} disabled={disabled}
+        cells={{ ...chargeCell(setup), basis: (r, patch, disabled) => <UomSelect freight={setup.isFreight} ofCosts={setup.hasProviderCosts} basis={r.basis} equipmentTypeId={r.equipmentTypeId} disabled={disabled}
           onChange={v => patch(v as Partial<TemplateCharge>)} />,
           ratePeriod: (r, patch, disabled) => <PeriodSelect value={r.ratePeriod} disabled={disabled} onChange={v => patch({ ratePeriod: v })} /> }}
         newRow={() => ({ templateLegId: 0, quoteTemplateId: 0, chargeCodeId: 0, seqNo: charges.length + 1, quantity: 1, chargeStatus: 'INCLUDED', priceDisplay: 'ITEMISED' })}
@@ -154,7 +154,7 @@ function LegEditor({ value, all, services, setup, editable, showBuy, onChange, o
       </>}
       <details>
         <summary>{setup.isFreight ? 'Route and service details' : 'Service details'}</summary>
-        <RecordForm meta={optional(setup.words('templateLeg'))} value={leg as unknown as Row} only={setup.fields(legFields(mode))} disabled={!editable}
+        <RecordForm meta={optional(setup.words('templateLeg'))} value={leg as unknown as Row} only={setup.fields(legFields(mode, setup.isFreight))} disabled={!editable}
           onChange={v => onChange({ ...value, leg: v as unknown as TemplateLeg })} />
         {detail && <RecordForm meta={optional(setup.words(detail.entity))} value={leg.detailJson ? JSON.parse(leg.detailJson) as Row : {}} disabled={!editable}
           only={setup.fields(detail.fields).filter(f => !NOT_IN_TEMPLATE.has(f))} onChange={setDetail} />}

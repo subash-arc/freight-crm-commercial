@@ -174,6 +174,7 @@ export interface QuotationTypeCharge extends Audited {
   chargeCodeId: number;
   displayName?: string | null;
   defaultBasis?: 'PER_SHIPMENT' | 'PER_CONTAINER' | 'PER_KG' | 'PER_CHARGEABLE_KG' | 'PER_CBM' | 'PER_WM' | 'PER_BL' | 'PER_AWB' | 'PER_TRUCK' | 'PER_HS_LINE' | 'PER_BOE' | 'PER_PALLET' | 'PER_ORDER' | 'PER_PIECE' | 'PER_CARTON' | 'PER_SQM' | 'PER_HOUR' | 'PER_DROP' | 'PER_DAY' | 'PCT_OF_VALUE' | 'PCT_OF_FREIGHT' | 'LUMPSUM' | null;
+  isProviderCost?: boolean;
   sortNo: number;
 }
 
@@ -419,6 +420,8 @@ export interface QuoteVersion extends Audited {
   cargoReadyDate?: string | null;
   paymentTermsDays?: number | null;
   termMonths?: number | null;
+  priceModel?: 'OPEN_BOOK' | 'FIXED_PRICE' | null;
+  managementScope?: string | null;
   shipperId?: number | null;
   consigneeId?: number | null;
   notifyPartyId?: number | null;
@@ -929,6 +932,8 @@ export interface QuoteTemplate extends Audited {
   validityDays?: number | null;
   paymentTermsDays?: number | null;
   termMonths?: number | null;
+  priceModel?: 'OPEN_BOOK' | 'FIXED_PRICE' | null;
+  managementScope?: string | null;
   remarks?: string | null;
   isActive?: boolean;
 }
