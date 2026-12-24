@@ -16,7 +16,7 @@ public interface IQuoteRepository
         string? lostRemarks, string? competitor, string? handoverJobRef, string? remarks, long userId, CancellationToken ct = default);
     Task UpdateVersionTotalsAsync(QuoteVersion totals, long userId, CancellationToken ct = default);
     Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(CancellationToken ct = default);
-    Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(DateTime asOf, CancellationToken ct = default);
+    Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(long legalEntityId, DateTime asOf, CancellationToken ct = default);
 }
 
 public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session), IQuoteRepository
@@ -132,6 +132,10 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
     public Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(CancellationToken ct = default) =>
         QueryAsync<PendingApprovalRow>(Pkg + "LIST_PENDING_APPROVALS", _ => { }, ct);
 
-    public Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(DateTime asOf, CancellationToken ct = default) =>
-        QueryAsync<VersionToExpireRow>(Pkg + "LIST_VERSIONS_TO_EXPIRE", c => c.In("p_as_of", asOf), ct);
+    public Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(long legalEntityId, DateTime asOf, CancellationToken ct = default) =>
+        QueryAsync<VersionToExpireRow>(Pkg + "LIST_VERSIONS_TO_EXPIRE", c =>
+        {
+            c.In("p_legal_entity_id", legalEntityId);
+            c.In("p_as_of", asOf);
+        }, ct);
 }

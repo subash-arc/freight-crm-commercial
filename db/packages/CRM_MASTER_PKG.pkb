@@ -20,7 +20,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                COUNTRY_NAME = p_country_name,
                IS_GCC = NVL(p_is_gcc, 0),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE COUNTRY_ID = p_country_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_COUNTRY', 'COUNTRY_ID', p_country_id);
@@ -60,7 +60,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                CURRENCY_NAME = p_currency_name,
                DECIMAL_PLACES = NVL(p_decimal_places, 2),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE CURRENCY_ID = p_currency_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CURRENCY', 'CURRENCY_ID', p_currency_id);
@@ -87,6 +87,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
     p_entity_name IN CRM_LEGAL_ENTITY.ENTITY_NAME%TYPE,
     p_country_id IN CRM_LEGAL_ENTITY.COUNTRY_ID%TYPE,
     p_base_currency_id IN CRM_LEGAL_ENTITY.BASE_CURRENCY_ID%TYPE,
+    p_time_zone IN CRM_LEGAL_ENTITY.TIME_ZONE%TYPE,
     p_vat_reg_no IN CRM_LEGAL_ENTITY.VAT_REG_NO%TYPE,
     p_trade_licence_no IN CRM_LEGAL_ENTITY.TRADE_LICENCE_NO%TYPE,
     p_customs_broker_licence_no IN CRM_LEGAL_ENTITY.CUSTOMS_BROKER_LICENCE_NO%TYPE,
@@ -98,8 +99,8 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
     p_user_id IN NUMBER) IS
   BEGIN
     IF p_legal_entity_id IS NULL THEN
-      INSERT INTO CRM_LEGAL_ENTITY (ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID)
-      VALUES (p_entity_code, p_entity_name, p_country_id, p_base_currency_id, p_vat_reg_no, p_trade_licence_no, p_customs_broker_licence_no, p_iata_agent_code, p_fiata_member_no, p_einvoice_profile, p_address_text, NVL(p_is_active, 1), p_user_id)
+      INSERT INTO CRM_LEGAL_ENTITY (ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, TIME_ZONE, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID)
+      VALUES (p_entity_code, p_entity_name, p_country_id, p_base_currency_id, p_time_zone, p_vat_reg_no, p_trade_licence_no, p_customs_broker_licence_no, p_iata_agent_code, p_fiata_member_no, p_einvoice_profile, p_address_text, NVL(p_is_active, 1), p_user_id)
       RETURNING LEGAL_ENTITY_ID INTO p_legal_entity_id;
       p_row_version := 1;
     ELSE
@@ -108,6 +109,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                ENTITY_NAME = p_entity_name,
                COUNTRY_ID = p_country_id,
                BASE_CURRENCY_ID = p_base_currency_id,
+               TIME_ZONE = p_time_zone,
                VAT_REG_NO = p_vat_reg_no,
                TRADE_LICENCE_NO = p_trade_licence_no,
                CUSTOMS_BROKER_LICENCE_NO = p_customs_broker_licence_no,
@@ -116,7 +118,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                EINVOICE_PROFILE = p_einvoice_profile,
                ADDRESS_TEXT = p_address_text,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LEGAL_ENTITY', 'LEGAL_ENTITY_ID', p_legal_entity_id);
@@ -127,12 +129,12 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
 
   PROCEDURE GET_LEGAL_ENTITY(p_legal_entity_id IN NUMBER, p_cur OUT SYS_REFCURSOR) IS
   BEGIN
-    OPEN p_cur FOR SELECT LEGAL_ENTITY_ID, ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LEGAL_ENTITY WHERE LEGAL_ENTITY_ID = p_legal_entity_id;
+    OPEN p_cur FOR SELECT LEGAL_ENTITY_ID, ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, TIME_ZONE, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LEGAL_ENTITY WHERE LEGAL_ENTITY_ID = p_legal_entity_id;
   END GET_LEGAL_ENTITY;
 
   PROCEDURE LIST_LEGAL_ENTITY(p_active_only IN NUMBER DEFAULT 1, p_cur OUT SYS_REFCURSOR) IS
   BEGIN
-    OPEN p_cur FOR SELECT LEGAL_ENTITY_ID, ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LEGAL_ENTITY
+    OPEN p_cur FOR SELECT LEGAL_ENTITY_ID, ENTITY_CODE, ENTITY_NAME, COUNTRY_ID, BASE_CURRENCY_ID, TIME_ZONE, VAT_REG_NO, TRADE_LICENCE_NO, CUSTOMS_BROKER_LICENCE_NO, IATA_AGENT_CODE, FIATA_MEMBER_NO, EINVOICE_PROFILE, ADDRESS_TEXT, IS_ACTIVE, CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION FROM CRM_LEGAL_ENTITY
       WHERE (NVL(p_active_only, 1) = 0 OR IS_ACTIVE = 1) ORDER BY ENTITY_NAME;
   END LIST_LEGAL_ENTITY;
 
@@ -154,7 +156,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
            SET LEGAL_ENTITY_ID = p_legal_entity_id,
                CURRENCY_ID = p_currency_id,
                IS_DEFAULT = NVL(p_is_default, 0),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE ENTITY_CURRENCY_ID = p_entity_currency_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_ENTITY_CURRENCY', 'ENTITY_CURRENCY_ID', p_entity_currency_id);
@@ -204,7 +206,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                BRANCH_NAME = p_branch_name,
                CITY = p_city,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE BRANCH_ID = p_branch_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_BRANCH', 'BRANCH_ID', p_branch_id);
@@ -248,7 +250,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                LOCATION_TYPE = p_location_type,
                IATA_CODE = p_iata_code,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE LOCATION_ID = p_location_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_LOCATION', 'LOCATION_ID', p_location_id);
@@ -296,7 +298,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                DEFAULT_BASIS = p_default_basis,
                SORT_NO = NVL(p_sort_no, 100),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE SERVICE_TYPE_ID = p_service_type_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_SERVICE_TYPE', 'SERVICE_TYPE_ID', p_service_type_id);
@@ -344,7 +346,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                MAX_PAYLOAD_KG = p_max_payload_kg,
                IS_REEFER = NVL(p_is_reefer, 0),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE EQUIPMENT_TYPE_ID = p_equipment_type_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_EQUIPMENT_TYPE', 'EQUIPMENT_TYPE_ID', p_equipment_type_id);
@@ -382,7 +384,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
            SET PACKAGE_CODE = p_package_code,
                PACKAGE_NAME = p_package_name,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE PACKAGE_TYPE_ID = p_package_type_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_PACKAGE_TYPE', 'PACKAGE_TYPE_ID', p_package_type_id);
@@ -432,7 +434,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                SELLER_PAYS_DUTIES = NVL(p_seller_pays_duties, 0),
                RISK_TRANSFER_POINT = p_risk_transfer_point,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE INCOTERM_ID = p_incoterm_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_INCOTERM', 'INCOTERM_ID', p_incoterm_id);
@@ -480,7 +482,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                EFFECTIVE_FROM = p_effective_from,
                EFFECTIVE_TO = p_effective_to,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TAX_CODE_ID = p_tax_code_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TAX_CODE', 'TAX_CODE_ID', p_tax_code_id);
@@ -528,7 +530,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                TAX_CODE_ID = p_tax_code_id,
                PRIORITY_NO = NVL(p_priority_no, 100),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TAX_RULE_ID = p_tax_rule_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TAX_RULE', 'TAX_RULE_ID', p_tax_rule_id);
@@ -584,7 +586,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                GL_COST_ACCOUNT = p_gl_cost_account,
                APPLICABLE_SERVICES = p_applicable_services,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE CHARGE_CODE_ID = p_charge_code_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CHARGE_CODE', 'CHARGE_CODE_ID', p_charge_code_id);
@@ -628,7 +630,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                IS_FREIGHT = NVL(p_is_freight, 0),
                SORT_NO = NVL(p_sort_no, 100),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTATION_TYPE_ID = p_quotation_type_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTATION_TYPE', 'QUOTATION_TYPE_ID', p_quotation_type_id);
@@ -668,7 +670,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                SERVICE_TYPE_ID = p_service_type_id,
                DISPLAY_NAME = p_display_name,
                SORT_NO = NVL(p_sort_no, 100),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTATION_TYPE_SERVICE_ID = p_quotation_type_service_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTATION_TYPE_SERVICE', 'QUOTATION_TYPE_SERVICE_ID', p_quotation_type_service_id);
@@ -720,7 +722,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                DEFAULT_BASIS = p_default_basis,
                IS_PROVIDER_COST = NVL(p_is_provider_cost, 0),
                SORT_NO = NVL(p_sort_no, 100),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE QUOTATION_TYPE_CHARGE_ID = p_quotation_type_charge_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_QUOTATION_TYPE_CHARGE', 'QUOTATION_TYPE_CHARGE_ID', p_quotation_type_charge_id);
@@ -776,7 +778,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                IS_PROHIBITED = NVL(p_is_prohibited, 0),
                PERMIT_AUTHORITY = p_permit_authority,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE HS_CODE_ID = p_hs_code_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_HS_CODE', 'HS_CODE_ID', p_hs_code_id);
@@ -820,7 +822,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                RATE = p_rate,
                RATE_SOURCE = p_rate_source,
                BUFFER_PCT = NVL(p_buffer_pct, 0),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE FX_RATE_ID = p_fx_rate_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_FX_RATE', 'FX_RATE_ID', p_fx_rate_id);
@@ -869,7 +871,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                SORT_NO = NVL(p_sort_no, 100),
                IS_DEFAULT = NVL(p_is_default, 0),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE TERM_TEMPLATE_ID = p_term_template_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_TERM_TEMPLATE', 'TERM_TEMPLATE_ID', p_term_template_id);
@@ -925,7 +927,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                VALID_FROM = p_valid_from,
                VALID_TO = p_valid_to,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE MARGIN_POLICY_ID = p_margin_policy_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_MARGIN_POLICY', 'MARGIN_POLICY_ID', p_margin_policy_id);
@@ -969,7 +971,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                CAN_APPROVE = NVL(p_can_approve, 0),
                CAN_SEE_BUY_RATES = NVL(p_can_see_buy_rates, 1),
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE ROLE_ID = p_role_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_ROLE', 'ROLE_ID', p_role_id);
@@ -1019,7 +1021,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                STEP_NO = p_step_no,
                LEGAL_ENTITY_ID = p_legal_entity_id,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE APPROVAL_RULE_ID = p_approval_rule_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_APPROVAL_RULE', 'APPROVAL_RULE_ID', p_approval_rule_id);
@@ -1063,7 +1065,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
                SEQ_YEAR = p_seq_year,
                LAST_NO = NVL(p_last_no, 0),
                PAD_LENGTH = NVL(p_pad_length, 5),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE DOC_SEQUENCE_ID = p_doc_sequence_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_DOC_SEQUENCE', 'DOC_SEQUENCE_ID', p_doc_sequence_id);
@@ -1087,7 +1089,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
     p_doc_type        IN VARCHAR2,
     p_user_id         IN NUMBER,
     p_doc_no          OUT VARCHAR2) IS
-    v_year   NUMBER := EXTRACT(YEAR FROM SYSDATE);
+    v_year   NUMBER := EXTRACT(YEAR FROM CURRENT_DATE);
     v_prefix CRM_DOC_SEQUENCE.PREFIX%TYPE;
     v_next   CRM_DOC_SEQUENCE.LAST_NO%TYPE;
     v_pad    CRM_DOC_SEQUENCE.PAD_LENGTH%TYPE;
@@ -1097,7 +1099,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
         FROM CRM_DOC_SEQUENCE
        WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND DOC_TYPE = p_doc_type AND SEQ_YEAR = v_year
          FOR UPDATE;
-      UPDATE CRM_DOC_SEQUENCE SET LAST_NO = v_next, UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP
+      UPDATE CRM_DOC_SEQUENCE SET LAST_NO = v_next, UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP
        WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND DOC_TYPE = p_doc_type AND SEQ_YEAR = v_year;
     EXCEPTION
       WHEN NO_DATA_FOUND THEN
@@ -1122,7 +1124,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
              CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION
         FROM (SELECT f.*, ROW_NUMBER() OVER (PARTITION BY FROM_CURRENCY_ID ORDER BY RATE_DATE DESC, FX_RATE_ID DESC) rn
                 FROM CRM_FX_RATE f
-               WHERE TO_CURRENCY_ID = p_to_currency_id AND RATE_DATE <= NVL(p_as_of, SYSDATE))
+               WHERE TO_CURRENCY_ID = p_to_currency_id AND RATE_DATE <= NVL(p_as_of, CURRENT_DATE))
        WHERE rn = 1;
   END LIST_LATEST_FX_RATES;
 
@@ -1134,7 +1136,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_MASTER_PKG AS
              CREATED_BY_ID, CREATED_AT, UPDATED_BY_ID, UPDATED_AT, ROW_VERSION
         FROM CRM_MARGIN_POLICY
        WHERE LEGAL_ENTITY_ID = p_legal_entity_id AND IS_ACTIVE = 1
-         AND VALID_FROM <= NVL(p_as_of, SYSDATE) AND (VALID_TO IS NULL OR VALID_TO >= TRUNC(NVL(p_as_of, SYSDATE)))
+         AND VALID_FROM <= NVL(p_as_of, CURRENT_DATE) AND (VALID_TO IS NULL OR VALID_TO >= TRUNC(NVL(p_as_of, CURRENT_DATE)))
        ORDER BY SERVICE_TYPE_ID, VALID_FROM DESC;
   END LIST_MARGIN_POLICIES_IN_FORCE;
 

@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { quotesApi, type CurrentUser } from '../api/endpoints'
 import { auth } from '../auth/auth'
+import { zoneLabel } from '../auth/time'
 import { useCan, useTableRights } from '../meta/permissions'
 import { Icon, type IconName } from './Icon'
 import { Logo } from './Logo'
@@ -57,6 +58,9 @@ export function Sidebar({ me }: { me?: CurrentUser }) {
         ))}
       </nav>
       <div className="side-body side-foot">
+        {me && <div className="side-user label"><b>{me.entityName}</b><span>{zoneLabel(me.timeZone)}</span></div>}
+        <button className="side-item" title={collapsed ? `Switch legal entity (now ${me?.entityCode ?? ''})` : undefined} onClick={() => auth.leaveEntity()}>
+          <Icon name="switch" /><span className="label">Switch legal entity</span></button>
         {me && <div className="side-user label"><b>{me.fullName}</b><span>{[...new Set(me.roles.map(r => r.roleCode))].join(', ')}</span></div>}
         <button className="side-item" title={collapsed ? 'Sign out' : undefined} onClick={() => auth.signOut()}><Icon name="signOut" /><span className="label">Sign out</span></button>
         <button className="side-item collapse-btn" title={collapsed ? 'Expand menu' : undefined} aria-expanded={!collapsed} onClick={toggle}>

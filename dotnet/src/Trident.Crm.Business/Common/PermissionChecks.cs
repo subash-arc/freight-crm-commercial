@@ -34,8 +34,9 @@ public static class PermissionChecks
     public static void Require(this CurrentUser user, string function, PermissionAction action, long? legalEntityId = null)
     {
         if (user.Can(function, action, legalEntityId)) return;
-        var elsewhere = legalEntityId is not null && user.Can(function, action) ? " in this company" : "";
-        throw new ForbiddenException($"Your role does not let you {Describe(function, action)}{elsewhere}. Ask your administrator if you need it.");
+        if (!user.IsHere(legalEntityId))
+            throw new ForbiddenException($"This belongs to another legal entity than {user.EntityCode}. Switch legal entity in the menu to work on it.");
+        throw new ForbiddenException($"Your role does not let you {Describe(function, action)}. Ask your administrator if you need it.");
     }
 
     private static string Describe(string function, PermissionAction action) => Task.TryGetValue(function, out var task) ? task

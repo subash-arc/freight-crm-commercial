@@ -547,7 +547,7 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
   PROCEDURE LIST_PENDING_APPROVALS(p_cur OUT SYS_REFCURSOR);
 
   -- Sent or countered versions whose validity has ended (picked up by the nightly expiry job).
-  PROCEDURE LIST_VERSIONS_TO_EXPIRE(p_as_of IN DATE, p_cur OUT SYS_REFCURSOR);
+  PROCEDURE LIST_VERSIONS_TO_EXPIRE(p_legal_entity_id IN NUMBER, p_as_of IN DATE, p_cur OUT SYS_REFCURSOR);
 
 END CRM_QUOTE_PKG;
 /

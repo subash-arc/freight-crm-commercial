@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { quotesApi, type QuoteRights, type VersionBundle, type VersionPart } from '../api/endpoints'
 import type { QuoteApproval, QuoteLeg, ServiceType } from '../api/types'
+import { useZoneLabel } from '../auth/time'
 import { metaOf, type EntityMeta } from '../meta/meta'
 import { useCan } from '../meta/permissions'
 import { useQuotationTypes, type TypeSetup } from '../meta/quotationTypes'
@@ -153,13 +154,14 @@ export default function VersionEditor({ versionId, quotationTypeId, rights, onCh
 /** Department steps first, then the steps on the whole quotation; earlier rounds that were cancelled come last. */
 function ApprovalSteps({ steps }: { steps: QuoteApproval[] }) {
   const departments = useLookupMap('department'), roles = useLookupMap('role'), users = useLookupMap('appUser')
+  const zone = useZoneLabel()
   const last = (a: QuoteApproval) => (a.decision === 'CANCELLED' ? 1 : 0)
   const rows = [...steps].sort((x, y) => last(x) - last(y) || Number(x.departmentId == null) - Number(y.departmentId == null)
     || (x.departmentId ?? 0) - (y.departmentId ?? 0) || x.stepNo - y.stepNo)
   const name = (id?: number | null) => (id == null ? '' : users.get(id) ?? '')
   return (
     <div className="table-wrap"><table className="grid">
-      <thead><tr><th>For</th><th>Approver</th><th>Why</th><th>Decision</th><th>By</th><th>Comment</th><th>When</th></tr></thead>
+      <thead><tr><th>For</th><th>Approver</th><th>Why</th><th>Decision</th><th>By</th><th>Comment</th><th>When ({zone})</th></tr></thead>
       <tbody>{rows.map(a => (
         <tr key={a.quoteApprovalId}>
           <td>{a.departmentId != null ? departments.get(a.departmentId) : 'Whole quotation'}{a.scopeText && <div className="muted">{a.scopeText}</div>}</td>
@@ -167,7 +169,7 @@ function ApprovalSteps({ steps }: { steps: QuoteApproval[] }) {
             {a.decision === 'PENDING' && a.assignedToId != null && <div className="muted">with {name(a.assignedToId)}</div>}</td>
           <td>{a.triggerReason}</td><td><Badge value={a.decision} /></td>
           <td>{name(a.decidedById)}{a.decidedById != null && a.onBehalfOfId != null && <div className="muted">for {name(a.onBehalfOfId)}</div>}</td>
-          <td>{a.decisionComment}</td><td>{fmt.date(a.decidedAt)}</td>
+          <td>{a.decisionComment}</td><td>{fmt.dateTime(a.decidedAt)}</td>
         </tr>))}</tbody>
     </table></div>
   )

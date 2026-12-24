@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { delegationsApi, quotesApi, type DelegationOption } from '../api/endpoints'
+import { todayIn } from '../auth/time'
 import { useLookupMap } from '../components/hooks'
 import { RefSelect } from '../components/FieldInput'
 import { ErrorBox, Section, fmt } from '../components/ui'
-
-const today = () => new Date().toLocaleDateString('en-CA') // yyyy-mm-dd in local time
 
 /** Hand all approvals of a role to somebody else for a period. An administrator can do it for another person. */
 export default function Delegations() {
@@ -21,7 +20,7 @@ export default function Delegations() {
   return (
     <Section title="Delegations" actions={!adding && <button className="btn small" onClick={() => setAdding(true)}>Delegate for a period</button>}>
       <ErrorBox error={list.error ?? act.error} />
-      {adding && <NewDelegation admin={!!me.data?.isAdmin} what={what} busy={act.isPending} onCancel={() => setAdding(false)}
+      {adding && <NewDelegation today={todayIn(me.data?.timeZone)} admin={!!me.data?.isAdmin} what={what} busy={act.isPending} onCancel={() => setAdding(false)}
         onSave={d => act.mutate(() => delegationsApi.create(d))} />}
       <div className="table-wrap"><table className="grid">
         <thead><tr><th>From</th><th>To</th><th>Approves as</th><th>Starts</th><th>Ends</th><th>Reason</th><th /></tr></thead>
@@ -40,14 +39,14 @@ export default function Delegations() {
   )
 }
 
-function NewDelegation({ admin, what, busy, onSave, onCancel }: {
-  admin: boolean; what: (o: DelegationOption) => string; busy: boolean
+function NewDelegation({ today, admin, what, busy, onSave, onCancel }: {
+  today: string; admin: boolean; what: (o: DelegationOption) => string; busy: boolean
   onSave: (d: Parameters<typeof delegationsApi.create>[0]) => void; onCancel: () => void
 }) {
   const [fromUserId, setFrom] = useState<number | null>(null)
   const [index, setIndex] = useState(0)
   const [to, setTo] = useState('')
-  const [validFrom, setValidFrom] = useState(today())
+  const [validFrom, setValidFrom] = useState(today)
   const [validTo, setValidTo] = useState('')
   const [reason, setReason] = useState('')
   const options = useQuery({ queryKey: ['delegation-options', fromUserId], queryFn: () => delegationsApi.options(fromUserId) })

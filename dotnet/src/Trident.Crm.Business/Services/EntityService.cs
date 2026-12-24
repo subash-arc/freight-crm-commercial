@@ -4,6 +4,7 @@ using Trident.Crm.Business.Common;
 using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Common;
+using Trident.Crm.Models.MasterData;
 using Trident.Crm.Models.Rates;
 
 namespace Trident.Crm.Business.Services;
@@ -47,6 +48,8 @@ public sealed class EntityService(IServiceProvider sp, ICurrentUserAccessor curr
         var id = (long?)EntityMap.For<T>().Key.Property.GetValue(entity);
         var action = id is null ? PermissionAction.Create : PermissionAction.Edit;
         Require(user, reg, action, await OwnerAsync(entity, ct));
+        if (entity is LegalEntity le && !TimeZones.IsValid(le.TimeZone))
+            throw new BusinessRuleException("Enter the time zone of the legal entity as a region name, for example Asia/Dubai or Asia/Riyadh.");
         // moving a row to another company needs the permission on both sides
         if (id is { } existing && await Repo<T>().GetAsync(existing, ct) is { } before)
             Require(user, reg, action, await OwnerAsync(before, ct));

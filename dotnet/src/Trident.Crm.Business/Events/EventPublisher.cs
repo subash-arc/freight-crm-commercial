@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Integration;
 
@@ -13,7 +14,7 @@ public interface IEventPublisher
     Task PublishAsync(string eventType, string aggregateType, long aggregateId, object payload, long userId, CancellationToken ct = default);
 }
 
-public sealed class OutboxEventPublisher(ICrudRepository<WebhookEvent> events) : IEventPublisher
+public sealed class OutboxEventPublisher(ICrudRepository<WebhookEvent> events, IEntityClock clock) : IEventPublisher
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -23,13 +24,13 @@ public sealed class OutboxEventPublisher(ICrudRepository<WebhookEvent> events) :
             EventType = eventType,
             AggregateType = aggregateType,
             AggregateId = aggregateId,
-            OccurredAt = DateTime.UtcNow,
+            OccurredAt = clock.Now,
             PayloadJson = JsonSerializer.Serialize(new
             {
                 @event = eventType,
                 aggregateType,
                 aggregateId,
-                occurredAt = DateTime.UtcNow,
+                occurredAt = clock.NowWithOffset,
                 data = payload
             }, Json)
         }, userId, ct);

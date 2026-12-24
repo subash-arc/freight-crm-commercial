@@ -112,7 +112,7 @@ public class ApproverDirectoryTests
         var sea = new[] { new Pricing.ActivityMargin(2, 1000, seaMargin) };
         return [.. new ApprovalEngine().Evaluate(new ApprovalContext
         {
-            LegalEntityId = Uae, QuoteType = "SPOT", Activities = [.. air, .. sea], TotalSellBase = 2000, TotalMarginBase = airMargin + seaMargin,
+            AsOf = Today, LegalEntityId = Uae, QuoteType = "SPOT", Activities = [.. air, .. sea], TotalSellBase = 2000, TotalMarginBase = airMargin + seaMargin,
             Departments = [new DepartmentShare(Air, "Air", "1. Air", air, 1000, airMargin), new DepartmentShare(Sea, "Sea", "2. Sea", sea, 1000, seaMargin)]
         }, Rules, [])];
     }

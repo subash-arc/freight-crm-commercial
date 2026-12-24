@@ -14,15 +14,13 @@ public static class QuoteTemplates
         ["PER_KG", "PER_CHARGEABLE_KG", "PER_CBM", "PER_WM", ChargeBasis.PctOfValue, ChargeBasis.PctOfFreight];
 
     public static bool CanSee(QuoteTemplate t, CurrentUser u) =>
-        t.OwnerUserId == u.UserId || CanManage(t.LegalEntityId, u)
-        || (t.TemplateScope == TemplateScope.Standard
-            && (t.LegalEntityId is null || t.LegalEntityId == u.LegalEntityId || u.Roles.Any(r => r.LegalEntityId == t.LegalEntityId)));
+        u.IsHere(t.LegalEntityId) && (t.OwnerUserId == u.UserId || t.TemplateScope == TemplateScope.Standard || CanManage(t.LegalEntityId, u));
 
     /// <summary>Own templates, or every template of the legal entity for a role that maintains the standard ones.</summary>
     public static bool CanEdit(QuoteTemplate t, CurrentUser u) =>
-        (t.OwnerUserId == u.UserId && u.Can(AppFunctions.Template, PermissionAction.Edit)) || CanManage(t.LegalEntityId, u);
+        (t.OwnerUserId == u.UserId && u.Can(AppFunctions.Template, PermissionAction.Edit, t.LegalEntityId)) || CanManage(t.LegalEntityId, u);
 
-    /// <summary>May maintain standard templates in the entity (in any entity for a template shared by all).</summary>
+    /// <summary>May maintain standard templates in the entity (or a template shared by all).</summary>
     public static bool CanManage(long? legalEntityId, CurrentUser u) =>
         u.Can(AppFunctions.TemplateStandard, PermissionAction.Edit, legalEntityId);
 

@@ -15,6 +15,10 @@ public sealed class MeController(ICurrentUserAccessor currentUser) : ControllerB
     [HttpGet("me")]
     public Task<CurrentUser> Me(CancellationToken ct) => currentUser.GetAsync(ct);
 
+    /// <summary>The legal entities the user can choose when signing in. The only call that works without the X-Legal-Entity header.</summary>
+    [HttpGet("me/entities")]
+    public Task<List<EntityChoice>> Entities(CancellationToken ct) => currentUser.ListEntitiesAsync(ct);
+
     /// <summary>Chargeable weight preview for the cargo form.</summary>
     [HttpGet("calc/chargeable")]
     public IActionResult Chargeable([FromQuery] decimal kg, [FromQuery] decimal cbm, [FromQuery] decimal divisor = 6000m) => Ok(new

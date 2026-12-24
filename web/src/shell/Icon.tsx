@@ -6,6 +6,7 @@ const PATHS = {
   approval: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
   lead: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 010 7M19 15c2 1 3 3 3 6',
   data: 'M4 6c0-2 16-2 16 0s-16 2-16 0zM4 6v12c0 2 16 2 16 0V6M4 12c0 2 16 2 16 0',
+  switch: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
   signOut: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9',
   collapse: 'M4 5h16v14H4zM9 5v14M16 10l-2 2 2 2',
   expand: 'M4 5h16v14H4zM9 5v14M14 10l2 2-2 2',

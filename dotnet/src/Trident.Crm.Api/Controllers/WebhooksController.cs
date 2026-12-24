@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Trident.Crm.Api.Auth;
 using Trident.Crm.Business.Common;
 using Trident.Crm.Business.Events;
 using Trident.Crm.Business.Services;
@@ -36,7 +37,8 @@ public sealed class WebhooksController(
     IServiceProvider sp,
     ICrudRepository<InboundMessage> inbound,
     ICrudRepository<WebhookDelivery> deliveries,
-    ICurrentUserAccessor currentUser) : ControllerBase
+    ICurrentUserAccessor currentUser,
+    IEntityClock clock) : ControllerBase
 {
     private static readonly TimeSpan MaxSkew = TimeSpan.FromMinutes(5);
 
@@ -62,7 +64,8 @@ public sealed class WebhooksController(
             return Unauthorized("Bad signature.");
 
         // the rest of the request runs as the configured integration user
-        HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, opts.RunAs)], "Webhook"));
+        HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.Name, opts.RunAs), new Claim(CurrentUserAccessor.EntityClaim, opts.LegalEntityId.ToString())], "Webhook"));
         var user = await currentUser.GetAsync(ct);
         var type = Request.Headers["X-Crm-Message-Type"].FirstOrDefault() ?? "unknown";
         var messageId = Request.Headers["X-Crm-Message-Id"].FirstOrDefault();
@@ -72,7 +75,7 @@ public sealed class WebhooksController(
         {
             msg = await inbound.SaveAsync(new InboundMessage
             {
-                SourceSystem = source, MessageType = type, ExternalRef = messageId, PayloadJson = body, ReceivedAt = DateTime.UtcNow
+                SourceSystem = source, MessageType = type, ExternalRef = messageId, PayloadJson = body, ReceivedAt = clock.Now
             }, user.UserId, ct);
         }
         catch (CrmDataException ex) when (ex.Kind == CrmDataErrorKind.Duplicate)

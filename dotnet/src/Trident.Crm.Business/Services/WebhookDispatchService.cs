@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Integration;
 
@@ -20,6 +21,7 @@ public sealed class WebhookDispatchService(
     ICrudRepository<WebhookSubscription> subscriptions,
     ICrudRepository<WebhookDelivery> deliveries,
     IHttpClientFactory httpFactory,
+    IEntityClock clock,
     ILogger<WebhookDispatchService> log)
 {
     public const string HttpClientName = "webhooks";
@@ -40,7 +42,7 @@ public sealed class WebhookDispatchService(
                     DeliveryStatus = "PENDING"
                 }, SystemUser, ct);
             e.EventStatus = matching.Count == 0 ? "NO_SUBSCRIBERS" : "DISPATCHED";
-            e.DispatchedAt = DateTime.UtcNow;
+            e.DispatchedAt = clock.Now;
             await eventsRepo.SaveAsync(e, SystemUser, ct);
         }
         return pending.Count;
@@ -83,10 +85,10 @@ public sealed class WebhookDispatchService(
                 WebhookEventId = d.WebhookEventId, WebhookSubscriptionId = d.WebhookSubscriptionId,
                 AttemptCount = attempt,
                 DeliveryStatus = ok ? "SUCCEEDED" : attempt >= d.MaxAttempts ? "DEAD" : "FAILED",
-                NextAttemptAt = ok ? null : DateTime.Now.AddMinutes(Math.Min(60, Math.Pow(2, attempt - 1))),
+                NextAttemptAt = ok ? null : clock.Now.AddMinutes(Math.Min(60, Math.Pow(2, attempt - 1))),
                 LastHttpStatus = status,
                 LastError = error is null ? null : error[..Math.Min(error.Length, 2000)],
-                DeliveredAt = ok ? DateTime.UtcNow : null
+                DeliveredAt = ok ? clock.Now : null
             }, SystemUser, ct);
             if (!ok) log.LogWarning("Webhook delivery {Id} to {Url} failed (attempt {Attempt}): {Error}", d.WebhookDeliveryId, d.TargetUrl, attempt, error);
         }

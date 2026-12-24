@@ -10,6 +10,8 @@ public static class ServiceCollectionExtensions
     {
         services.Configure(configure);
         services.AddScoped<IDbSession, OracleDbSession>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IEntityClock, EntityClock>();
         services.AddScoped(typeof(ICrudRepository<>), typeof(CrudRepository<>));
         services.AddScoped<IQuoteRepository, QuoteRepository>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();

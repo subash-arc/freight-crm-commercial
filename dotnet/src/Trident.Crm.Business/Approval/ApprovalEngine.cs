@@ -28,7 +28,8 @@ public sealed class ApprovalContext
     public bool HasManualBuyRate { get; init; }
     /// <summary>The line manager, or the next person up who may approve.</summary>
     public long? CreatorLineManagerId { get; init; }
-    public DateTime AsOf { get; init; } = DateTime.Today;
+    /// <summary>Today in the legal entity of the quote.</summary>
+    public required DateTime AsOf { get; init; }
 }
 
 public sealed record ApprovalStep(long? ApprovalRuleId, int StepNo, long? RequiredRoleId, long? AssignedToId, string Reason,

@@ -1,5 +1,6 @@
 using Trident.Crm.Business.Common;
 using Trident.Crm.Business.Pricing;
+using Trident.Crm.DataAccess.Core;
 using Trident.Crm.DataAccess.Repositories;
 using Trident.Crm.Models.Quotes;
 
@@ -7,18 +8,19 @@ namespace Trident.Crm.Business.Services;
 
 /// <summary>Takes and reads the FX snapshot that freezes exchange rates for a quote version.</summary>
 public sealed class FxService(
+    IEntityClock clock,
     IMasterRepository master,
     ICrudRepository<FxSnapshot> snapshots,
     ICrudRepository<FxSnapshotRate> snapshotRates)
 {
     public async Task<long> TakeSnapshotAsync(long baseCurrencyId, long userId, CancellationToken ct = default)
     {
-        var rates = await master.ListLatestFxRatesAsync(baseCurrencyId, DateTime.Today, ct);
+        var rates = await master.ListLatestFxRatesAsync(baseCurrencyId, clock.Today, ct);
         var snap = await snapshots.SaveAsync(new FxSnapshot
         {
             BaseCurrencyId = baseCurrencyId,
             RateSource = rates.Select(r => r.RateSource).Distinct().Count() == 1 ? rates[0].RateSource : "MIXED",
-            TakenAt = DateTime.UtcNow
+            TakenAt = clock.Now
         }, userId, ct);
         foreach (var r in rates)
         {

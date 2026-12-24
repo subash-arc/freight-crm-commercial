@@ -125,6 +125,13 @@
         }
       },
       {
+        "name": "timeZone",
+        "label": "Time zone (for example Asia/Dubai)",
+        "type": "string",
+        "maxLength": 50,
+        "required": true
+      },
+      {
         "name": "vatRegNo",
         "label": "Vat reg no",
         "type": "string",

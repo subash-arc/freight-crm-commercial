@@ -47,7 +47,8 @@ public sealed class QuoteService(
     ApprovalEngine approvalEngine,
     ApproverDirectoryLoader approverDirectory,
     IApprovalRepository approvalData,
-    IEventPublisher events)
+    IEventPublisher events,
+    IEntityClock clock)
 {
     private const string Aggregate = "QUOTE";
     private const int FallbackValidityDays = 14;
@@ -128,8 +129,8 @@ public sealed class QuoteService(
         foreach (var s in requested) setup.EnsureOffers(s);
         if (template is not null) requested = await MergeTemplateServicesAsync(template, requested, setup, warnings, ct);
 
-        var policies = await master.ListMarginPoliciesInForceAsync(req.LegalEntityId, DateTime.Today, ct);
-        var ctxForPolicy = new ApprovalContext { LegalEntityId = req.LegalEntityId, QuoteType = req.QuoteType, QuotationTypeId = setup.Id, CustomerSegment = customer.CustomerSegment, Activities = [] };
+        var policies = await master.ListMarginPoliciesInForceAsync(req.LegalEntityId, clock.Today, ct);
+        var ctxForPolicy = new ApprovalContext { AsOf = clock.Today, LegalEntityId = req.LegalEntityId, QuoteType = req.QuoteType, QuotationTypeId = setup.Id, CustomerSegment = customer.CustomerSegment, Activities = [] };
         var validityDays = requested
             .Select(s => ApprovalEngine.PolicyFor(s.ServiceTypeId!.Value, ctxForPolicy, policies)?.DefaultValidityDays)
             .Where(d => d is not null).Select(d => d!.Value).DefaultIfEmpty(FallbackValidityDays).Min();
@@ -163,8 +164,8 @@ public sealed class QuoteService(
                 QuoteCurrencyId = req.QuoteCurrencyId,
                 IncotermId = req.IncotermId,
                 IncotermPlace = req.IncotermPlace,
-                ValidFrom = DateTime.Today,
-                ValidTo = DateTime.Today.AddDays(validityDays),
+                ValidFrom = clock.Today,
+                ValidTo = clock.Today.AddDays(validityDays),
                 CargoReadyDate = req.CargoReadyDate,
                 PaymentTermsDays = template?.Template.PaymentTermsDays ?? customer.CreditTermsDays,
                 TermMonths = req.TermMonths ?? template?.Template.TermMonths,
@@ -498,6 +499,7 @@ public sealed class QuoteService(
             var names = (await refData.ServiceTypesAsync(ct)).ToDictionary(kv => kv.Key, kv => setup.NameOf(kv.Value));
             var ctx = new ApprovalContext
             {
+                AsOf = clock.Today,
                 LegalEntityId = header.LegalEntityId,
                 QuoteType = header.QuoteType,
                 QuotationTypeId = header.QuotationTypeId,
@@ -517,7 +519,7 @@ public sealed class QuoteService(
                 HasManualBuyRate = b.Charges.Any(c => c.BuySource == "MANUAL"),
                 CreatorLineManagerId = await ApproverAboveAsync(user, header, v, ct)
             };
-            var policies = await master.ListMarginPoliciesInForceAsync(header.LegalEntityId, DateTime.Today, ct);
+            var policies = await master.ListMarginPoliciesInForceAsync(header.LegalEntityId, clock.Today, ct);
             var steps = (await approverDirectory.LoadAsync(ct)).Route(approvalEngine.Evaluate(ctx, rules, policies, names), header.LegalEntityId,
                 new HashSet<long> { header.OwnerUserId, v.CreatedById ?? 0 });
 
@@ -586,7 +588,7 @@ public sealed class QuoteService(
         {
             var v = await RequireVersionAsync(versionId, ct);
             QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Sent);
-            if (v.ValidTo < DateTime.Today) throw new BusinessRuleException("The validity date has passed. Reopen the version and extend it.");
+            if (v.ValidTo < clock.Today) throw new BusinessRuleException("The validity date has passed. Reopen the version and extend it.");
             var header = await headers.GetAsync(v.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
 
             // the customer holds one live version at a time
@@ -618,7 +620,7 @@ public sealed class QuoteService(
                 case VersionStatus.Accepted:
                 {
                     QuoteLifecycle.EnsureCanMove(v.VersionStatus, VersionStatus.Accepted);
-                    if (v.ValidTo < DateTime.Today) throw new BusinessRuleException("This version has expired; send a revision before accepting.");
+                    if (v.ValidTo < clock.Today) throw new BusinessRuleException("This version has expired; send a revision before accepting.");
                     var opts = await options.ListAsync(versionId, ct: ct);
                     var optionId = req.QuoteOptionId ?? opts.FirstOrDefault(o => o.IsSelected)?.QuoteOptionId
                                    ?? (opts.Count == 1 ? opts[0].QuoteOptionId : null)
@@ -628,7 +630,7 @@ public sealed class QuoteService(
                     {
                         QuoteVersionId = versionId, QuoteOptionId = optionId, AcceptedByName = req.AcceptedByName,
                         AcceptanceChannel = req.AcceptanceChannel, CustomerPoRef = req.CustomerPoRef,
-                        AcceptedAt = DateTime.UtcNow, Remarks = req.Remarks
+                        AcceptedAt = clock.Now, Remarks = req.Remarks
                     }, user.UserId, ct);
                     await quotes.SetVersionStatusAsync(versionId, VersionStatus.Accepted, null, null, req.Remarks, user.UserId, ct);
                     await quotes.SetHeaderStatusAsync(headerId, HeaderStatus.Won, versionId, versionId, null, null, null, null,
@@ -733,10 +735,10 @@ public sealed class QuoteService(
         }, ct);
     }
 
-    /// <summary>Nightly: sent or countered versions past their validity become EXPIRED (and so does the quote if it was the live one).</summary>
-    public async Task<int> ExpireDueAsync(long systemUserId, CancellationToken ct = default)
+    /// <summary>Daily, per legal entity: sent or countered versions past their validity become EXPIRED (and so does the quote if it was the live one).</summary>
+    public async Task<int> ExpireDueAsync(long legalEntityId, long systemUserId, CancellationToken ct = default)
     {
-        var due = await quotes.ListVersionsToExpireAsync(DateTime.Today, ct);
+        var due = await quotes.ListVersionsToExpireAsync(legalEntityId, clock.Today, ct);
         foreach (var row in due)
         {
             await db.InTransactionAsync(async () =>

@@ -47,11 +47,11 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"])
     .AllowAnyHeader().AllowAnyMethod()));
 
-// Background work: webhook delivery and the nightly expiry job
+// Background work: webhook delivery and the daily expiry job
 if (builder.Configuration.GetValue("BackgroundJobs:Enabled", true))
 {
     builder.Services.AddHostedService<WebhookDispatcherJob>();
-    builder.Services.AddHostedService<NightlyJob>();
+    builder.Services.AddHostedService<DailyJob>();
 }
 
 var app = builder.Build();

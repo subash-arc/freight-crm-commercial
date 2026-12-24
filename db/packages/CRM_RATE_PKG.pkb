@@ -44,7 +44,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                CONTRACT_STATUS = NVL(p_contract_status, 'DRAFT'),
                ORIGIN_QUOTE_VERSION_ID = p_origin_quote_version_id,
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE CONTRACT_ID = p_contract_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CONTRACT', 'CONTRACT_ID', p_contract_id);
@@ -91,7 +91,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                DEFAULT_CURRENCY_ID = p_default_currency_id,
                DEFAULT_SERVICE_TYPE_ID = p_default_service_type_id,
                IS_ACTIVE = NVL(p_is_active, 1),
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE RATE_MAPPING_TEMPLATE_ID = p_rate_mapping_template_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_MAPPING_TEMPLATE', 'RATE_MAPPING_TEMPLATE_ID', p_rate_mapping_template_id);
@@ -149,7 +149,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                ERROR_SUMMARY = p_error_summary,
                PUBLISHED_BY_ID = p_published_by_id,
                PUBLISHED_AT = p_published_at,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_IMPORT_BATCH', 'RATE_IMPORT_BATCH_ID', p_rate_import_batch_id);
@@ -220,7 +220,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                TRANSIT_DAYS = p_transit_days,
                ROW_STATUS = NVL(p_row_status, 'VALID'),
                ERROR_TEXT = p_error_text,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE RATE_IMPORT_ROW_ID = p_rate_import_row_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_RATE_IMPORT_ROW', 'RATE_IMPORT_ROW_ID', p_rate_import_row_id);
@@ -298,7 +298,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                FREE_DAYS = p_free_days,
                TRANSIT_DAYS = p_transit_days,
                RATE_IMPORT_BATCH_ID = p_rate_import_batch_id,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE CONTRACT_RATE_ID = p_contract_rate_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_CONTRACT_RATE', 'CONTRACT_RATE_ID', p_contract_rate_id);
@@ -354,7 +354,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                EMAIL_THREAD_REF = p_email_thread_ref,
                RFQ_STATUS = NVL(p_rfq_status, 'DRAFT'),
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE VENDOR_RFQ_ID = p_vendor_rfq_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_VENDOR_RFQ', 'VENDOR_RFQ_ID', p_vendor_rfq_id);
@@ -410,7 +410,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                TRANSIT_DAYS = p_transit_days,
                IS_SELECTED = NVL(p_is_selected, 0),
                REMARKS = p_remarks,
-               UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+               UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
          WHERE VENDOR_RFQ_REPLY_ID = p_vendor_rfq_reply_id AND ROW_VERSION = p_row_version;
       IF SQL%ROWCOUNT = 0 THEN
         CRM_UTIL_PKG.RAISE_NOT_FOUND_OR_STALE('CRM_VENDOR_RFQ_REPLY', 'VENDOR_RFQ_REPLY_ID', p_vendor_rfq_reply_id);
@@ -448,7 +448,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
     p_equipment_type_id IN NUMBER,
     p_as_of             IN DATE,
     p_cur               OUT SYS_REFCURSOR) IS
-    v_as_of DATE := TRUNC(NVL(p_as_of, SYSDATE));
+    v_as_of DATE := TRUNC(NVL(p_as_of, CURRENT_DATE));
   BEGIN
     OPEN p_cur FOR
       SELECT cr.CONTRACT_RATE_ID, cr.CONTRACT_ID, c.CONTRACT_NO, c.PARTY_ID, pt.PARTY_NAME, cr.SERVICE_TYPE_ID,
@@ -503,7 +503,7 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
                 CASE WHEN r.DESTINATION_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_LOCATION l WHERE l.LOCATION_CODE = r.DESTINATION_CODE) THEN 'Unknown destination ' || r.DESTINATION_CODE || '; ' END ||
                 CASE WHEN r.EQUIPMENT_CODE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM CRM_EQUIPMENT_TYPE e WHERE e.EQUIPMENT_CODE = r.EQUIPMENT_CODE) THEN 'Unknown equipment ' || r.EQUIPMENT_CODE || '; ' END ||
                 CASE WHEN r.RATE IS NULL OR r.RATE < 0 THEN 'Rate missing or negative; ' END, 1, 1000),
-           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP
      WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id AND ROW_STATUS = 'VALID'
        AND (   NOT EXISTS (SELECT 1 FROM CRM_SERVICE_TYPE s WHERE s.SERVICE_CODE = r.SERVICE_CODE)
             OR NOT EXISTS (SELECT 1 FROM CRM_CHARGE_CODE c WHERE c.CHARGE_CODE = r.CHARGE_CODE AND c.IS_ACTIVE = 1)
@@ -540,8 +540,8 @@ CREATE OR REPLACE PACKAGE BODY CRM_RATE_PKG AS
 
     UPDATE CRM_RATE_IMPORT_BATCH
        SET BATCH_STATUS = 'PUBLISHED', CONTRACT_ID = p_contract_id, ERROR_ROW_COUNT = p_error_count,
-           PUBLISHED_BY_ID = p_user_id, PUBLISHED_AT = SYSTIMESTAMP,
-           UPDATED_BY_ID = p_user_id, UPDATED_AT = SYSTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
+           PUBLISHED_BY_ID = p_user_id, PUBLISHED_AT = LOCALTIMESTAMP,
+           UPDATED_BY_ID = p_user_id, UPDATED_AT = LOCALTIMESTAMP, ROW_VERSION = ROW_VERSION + 1
      WHERE RATE_IMPORT_BATCH_ID = p_rate_import_batch_id;
   EXCEPTION
     WHEN NO_DATA_FOUND THEN

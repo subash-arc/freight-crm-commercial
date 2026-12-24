@@ -72,7 +72,7 @@ public class ApprovalEngineTests
     [Fact]
     public void Missing_line_manager_is_reported()
     {
-        var ctx = new ApprovalContext { LegalEntityId = Entity, QuoteType = "SPOT", Activities = [new ActivityMargin(Sea, 100, 10)] };
+        var ctx = new ApprovalContext { AsOf = new(2026, 12, 16), LegalEntityId = Entity, QuoteType = "SPOT", Activities = [new ActivityMargin(Sea, 100, 10)] };
         Assert.Throws<Common.BusinessRuleException>(() => new ApprovalEngine().Evaluate(ctx, Rules, Policies));
     }
 

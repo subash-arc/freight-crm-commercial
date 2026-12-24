@@ -32,5 +32,7 @@ export const fmt = {
   money: (v?: number | null, ccy?: string) =>
     v == null ? '' : `${ccy ? ccy + ' ' : ''}${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   pct: (v?: number | null) => (v == null ? '' : `${v.toFixed(2)}%`),
+  /** Date and time as recorded, in the legal entity's local time. */
+  dateTime: (v?: string | null) => (v ? `${v.slice(0, 10)} ${v.slice(11, 16)}` : ''),
   date: (v?: string | null) => (v ? v.slice(0, 10) : ''),
 }

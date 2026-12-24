@@ -23,7 +23,8 @@ public sealed class ApprovalService(
     ICrudRepository<QuoteHeader> headers,
     ApproverDirectoryLoader approverDirectory,
     IApprovalRepository approvalData,
-    IEventPublisher events)
+    IEventPublisher events,
+    IEntityClock clock)
 {
     public async Task<List<PendingApprovalRow>> InboxAsync(CancellationToken ct = default)
     {
@@ -139,7 +140,7 @@ public sealed class ApprovalService(
                     : positive ? ApprovalDecision.Approved : ApprovalDecision.Cancelled;
                 step.OnBehalfOfId = authority[step].OnBehalfOfId;
                 step.DecidedById = user.UserId;
-                step.DecidedAt = DateTime.UtcNow;
+                step.DecidedAt = clock.Now;
                 step.DecisionComment = authority[step].Higher && positive ? Truncate($"Decided directly. {comment}".Trim(), 1000) : comment;
                 if (rowVersion is not null) step.RowVersion = rowVersion;
                 await approvals.SaveAsync(step, user.UserId, ct);

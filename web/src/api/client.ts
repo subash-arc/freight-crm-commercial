@@ -16,6 +16,7 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown, isForm = false): Promise<T> {
   const headers = await auth.headers()
+  if (auth.entityId) headers['X-Legal-Entity'] = auth.entityId
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const res = await fetch(BASE + path, {
