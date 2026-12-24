@@ -27,11 +27,11 @@ public sealed class QuoteTemplateService(
     ICrudRepository<TemplateEquipment> templateEquipment,
     ICrudRepository<TemplateCharge> templateCharges,
     ICrudRepository<TemplateTerm> templateTerms,
-    ICrudRepository<QuoteHeader> quoteHeaders,
     ICrudRepository<QuoteLeg> quoteLegs,
     ICrudRepository<LegEquipment> quoteEquipment,
     ICrudRepository<QuoteTerm> quoteTerms,
     QuoteEditService edit,
+    QuoteAccess access,
     ReferenceData refData)
 {
     // ------------------------------------------------------------------ read
@@ -39,6 +39,7 @@ public sealed class QuoteTemplateService(
     public async Task<List<QuoteTemplate>> ListAsync(bool includeInactive, CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
+        if (!user.Can(AppFunctions.Template, PermissionAction.View)) return []; // the new-quote screen then offers none
         return (await headers.ListAsync(activeOnly: !includeInactive, ct: ct)).Where(t => QuoteTemplates.CanSee(t, user)).ToList();
     }
 
@@ -67,6 +68,7 @@ public sealed class QuoteTemplateService(
             }
             else
             {
+                user.Require(AppFunctions.Template, PermissionAction.Create);
                 b.Template.OwnerUserId = null; // a new template always belongs to the user who saves it
                 if (!user.CanSeeBuyRates) QuoteTemplates.HideBuySide(b);
             }
@@ -78,9 +80,9 @@ public sealed class QuoteTemplateService(
     /// <summary>Save an existing quote version, in any status, as a new template.</summary>
     public async Task<TemplateBundle> CreateFromVersionAsync(long versionId, TemplateFromVersionRequest req, CancellationToken ct = default)
     {
-        var user = await currentUser.GetAsync(ct);
+        var (user, header) = await access.RequireForVersionAsync(versionId, AppFunctions.Quote, PermissionAction.View, ct);
+        user.Require(AppFunctions.Template, PermissionAction.Create);
         var version = await quotes.GetVersionBundleAsync(versionId, ct) ?? throw new NotFoundException($"Quote version {versionId} was not found.");
-        var header = await quoteHeaders.GetAsync(version.Version.QuoteHeaderId, ct) ?? throw new NotFoundException("Quote not found.");
         var library = (await refData.AllAsync<TermTemplate>(ct)).ToDictionary(t => t.TermTemplateId!.Value, t => t.TermText);
         var b = QuoteTemplates.FromVersion(header, version, req, library, await ServiceCodesAsync(ct));
         await db.InTransactionAsync(() => StoreAsync(b, user, ct), ct);
@@ -91,6 +93,7 @@ public sealed class QuoteTemplateService(
     public async Task<TemplateBundle> CopyAsync(long id, TemplateCopyRequest req, CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
+        user.Require(AppFunctions.Template, PermissionAction.Create);
         var b = await RequireAsync(id, user, ct);
         b.Template.QuoteTemplateId = null;
         b.Template.TemplateName = req.TemplateName;
@@ -121,7 +124,7 @@ public sealed class QuoteTemplateService(
         if (t.TemplateScope == TemplateScope.Standard)
         {
             if (!QuoteTemplates.CanManage(t.LegalEntityId, user))
-                throw new ForbiddenException("Only a supervisor or above can save a standard template. Save it as your own instead.");
+                throw new ForbiddenException("Your role cannot save standard templates. Save it as your own instead.");
             t.OwnerUserId = null;
         }
         else
@@ -286,6 +289,7 @@ public sealed class QuoteTemplateService(
 
     private async Task<TemplateBundle> RequireAsync(long id, CurrentUser user, CancellationToken ct)
     {
+        user.Require(AppFunctions.Template, PermissionAction.View);
         var b = await templates.GetBundleAsync(id, ct);
         return b is not null && QuoteTemplates.CanSee(b.Template, user) ? b : throw new NotFoundException("Template not found.");
     }
@@ -293,7 +297,7 @@ public sealed class QuoteTemplateService(
     private static void EnsureCanEdit(QuoteTemplate t, CurrentUser user)
     {
         if (!QuoteTemplates.CanEdit(t, user))
-            throw new ForbiddenException("Only a supervisor or above can change a standard template. Copy it to your own templates instead.");
+            throw new ForbiddenException("Your role cannot change this template. Copy it to your own templates instead.");
     }
 
     private async Task<Dictionary<long, string>> ServiceCodesAsync(CancellationToken ct) =>

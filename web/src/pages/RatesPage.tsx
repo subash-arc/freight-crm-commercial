@@ -4,15 +4,18 @@ import { entitiesApi, quotesApi } from '../api/endpoints'
 import type { Contract, RateImportBatch, RateImportRow } from '../api/types'
 import { RefSelect } from '../components/FieldInput'
 import { useLookupMap } from '../components/hooks'
+import { useCan } from '../meta/permissions'
 import { Icon } from '../shell/Icon'
 import { Badge, ErrorBox, Section, fmt } from '../components/ui'
 
 /** Buy-rate intake: upload a vendor sheet, review the parsed rows, publish into a vendor contract. */
 export default function RatesPage() {
   const qc = useQueryClient()
+  const can = useCan()
+  const publisher = can('SUPPLIER_RATE', 'approve')
   const parties = useLookupMap('party')
   const batches = useQuery({ queryKey: ['batches'], queryFn: () => entitiesApi.list<RateImportBatch>('rate-import-batch') })
-  const contracts = useQuery({ queryKey: ['contracts'], queryFn: () => entitiesApi.list<Contract>('contract') })
+  const contracts = useQuery({ queryKey: ['contracts'], queryFn: () => entitiesApi.list<Contract>('contract'), enabled: publisher && can('CONTRACT', 'view') })
   const [file, setFile] = useState<File | null>(null)
   const [over, setOver] = useState(false)
   const [wrongType, setWrongType] = useState(false)
@@ -47,7 +50,7 @@ export default function RatesPage() {
   return (
     <>
       <div className="page-head"><h2>Supplier data upload</h2></div>
-      <Section title="Upload a supplier rate sheet">
+      {can('SUPPLIER_RATE', 'create') && <Section title="Upload a supplier rate sheet">
         <div className="intake">
           <label className={`drop ${over ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
             onDrop={e => { e.preventDefault(); setOver(false); choose(e.dataTransfer.files[0]) }}>
@@ -67,8 +70,9 @@ export default function RatesPage() {
           CHARGE_SIDE (ORIGIN or DESTINATION, needed for terminal handling), DESCRIPTION, UOM (40HC, 20GP, KG, BL…), WEIGHT_BREAK, RATE,
           CURRENCY_CODE, MIN_AMOUNT, VALID_FROM, VALID_TO, TRANSIT_DAYS. Carrier portals and email
           parsers can post the same rows to the inbound webhook.</p>
-        <ErrorBox error={upload.error ?? publish.error} />
-      </Section>
+        <ErrorBox error={upload.error} />
+      </Section>}
+      <ErrorBox error={batches.error ?? contracts.error ?? publish.error} />
       <Section title="Recent uploads">
         <table className="grid">
           <thead><tr><th>Batch</th><th>Source</th><th>Supplier</th><th>Received</th><th>Status</th><th className="num">Rows</th><th className="num">Errors</th><th /></tr></thead>
@@ -77,7 +81,7 @@ export default function RatesPage() {
               <td><a onClick={() => setOpen(b.rateImportBatchId!)}>{b.batchNo}</a></td><td>{b.sourceType.replace(/_/g, ' ').toLowerCase()}</td>
               <td>{b.vendorId ? parties.get(b.vendorId) : ''}</td><td>{fmt.date(b.receivedAt)}</td><td><Badge value={b.batchStatus} /></td>
               <td className="num">{b.totalRowCount}</td><td className="num">{b.errorRowCount}</td>
-              <td>{b.batchStatus !== 'PUBLISHED' && b.batchStatus !== 'REJECTED' && (
+              <td>{publisher && b.batchStatus !== 'PUBLISHED' && b.batchStatus !== 'REJECTED' && (
                 <select defaultValue="" onChange={e => e.target.value && publish.mutate({ batchId: b.rateImportBatchId!, contractId: Number(e.target.value) })}>
                   <option value="">Publish into contract…</option>
                   {contracts.data?.filter(c => c.contractSide === 'BUY').map(c => <option key={c.contractId} value={c.contractId!}>{c.contractNo} · {parties.get(c.partyId)}</option>)}

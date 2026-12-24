@@ -32,7 +32,8 @@ public sealed class CurrentUserAccessor(IHttpContextAccessor http, IMasterReposi
             FullName = user.FullName,
             LegalEntityId = user.LegalEntityId,
             LineManagerId = user.LineManagerId,
-            Roles = roles
+            Roles = roles,
+            Permissions = await master.ListLoginPermissionsAsync(login, ct)
         };
         return _user;
     }

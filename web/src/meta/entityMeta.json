@@ -1440,13 +1440,13 @@
         "name": "canApprove",
         "label": "Can approve",
         "type": "bool",
-        "required": true
+        "readOnly": true
       },
       {
         "name": "canSeeBuyRates",
         "label": "Can see buy rates",
         "type": "bool",
-        "required": true
+        "readOnly": true
       },
       {
         "name": "isActive",

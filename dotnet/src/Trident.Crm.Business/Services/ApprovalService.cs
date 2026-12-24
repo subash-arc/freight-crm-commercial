@@ -23,7 +23,10 @@ public sealed class ApprovalService(
     public async Task<List<PendingApprovalRow>> InboxAsync(CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
-        return await quotes.ListPendingApprovalsAsync(user.UserId, ct);
+        if (!user.Can(AppFunctions.QuoteApproval, PermissionAction.Approve)) return [];
+        var rows = await quotes.ListPendingApprovalsAsync(user.UserId, ct);
+        if (!user.CanSeeBuyRates) rows.ForEach(r => r.MarginPct = r.MarginBase = null);
+        return rows;
     }
 
     public async Task DecideAsync(long approvalId, ApprovalDecisionRequest req, CancellationToken ct = default)
@@ -91,6 +94,7 @@ public sealed class ApprovalService(
     {
         if (v.CreatedById == user.UserId || header.OwnerUserId == user.UserId)
             throw new ForbiddenException("You cannot approve your own quote.");
+        user.Require(AppFunctions.QuoteApproval, PermissionAction.Approve, header.LegalEntityId);
         if (step.AssignedToId == user.UserId) return;
         if (step.AssignedToId is not null)
             throw new ForbiddenException("This step is assigned to another approver.");

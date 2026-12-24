@@ -12,6 +12,12 @@ public interface IMasterRepository
     Task<List<FxRate>> ListLatestFxRatesAsync(long toCurrencyId, DateTime asOf, CancellationToken ct = default);
     Task<List<MarginPolicy>> ListMarginPoliciesInForceAsync(long legalEntityId, DateTime asOf, CancellationToken ct = default);
     Task<(AppUser? User, List<UserRoleGrant> Roles)> GetUserByLoginAsync(string login, CancellationToken ct = default);
+    /// <summary>What the login may do today, per function and legal entity, over all its roles.</summary>
+    Task<List<PermissionGrant>> ListLoginPermissionsAsync(string login, CancellationToken ct = default);
+    /// <summary>Active users whose role lets them approve quotations of the entity today.</summary>
+    Task<HashSet<long>> ListQuoteApproversAsync(long legalEntityId, CancellationToken ct = default);
+    /// <summary>The permissions of every role.</summary>
+    Task<List<RolePermission>> ListRolePermissionsAsync(CancellationToken ct = default);
 }
 
 public sealed class MasterRepository(IDbSession session) : RepositoryBase(session), IMasterRepository
@@ -50,6 +56,32 @@ public sealed class MasterRepository(IDbSession session) : RepositoryBase(sessio
         public bool CanSeeBuyRates { get; set; }
         public long LegalEntityId { get; set; }
     }
+
+    private sealed class PermissionRow
+    {
+        public string FunctionCode { get; set; } = "";
+        public long LegalEntityId { get; set; }
+        public bool CanView { get; set; }
+        public bool CanCreate { get; set; }
+        public bool CanEdit { get; set; }
+        public bool CanApprove { get; set; }
+    }
+
+    private sealed class UserIdRow
+    {
+        public long AppUserId { get; set; }
+    }
+
+    public async Task<List<PermissionGrant>> ListLoginPermissionsAsync(string login, CancellationToken ct = default) =>
+        (await QueryAsync<PermissionRow>("CRM_SECURITY_PKG.LIST_LOGIN_PERMISSIONS", c => c.In("p_login_name", login), ct))
+            .Select(x => new PermissionGrant(x.FunctionCode, x.LegalEntityId, x.CanView, x.CanCreate, x.CanEdit, x.CanApprove)).ToList();
+
+    public async Task<HashSet<long>> ListQuoteApproversAsync(long legalEntityId, CancellationToken ct = default) =>
+        (await QueryAsync<UserIdRow>("CRM_SECURITY_PKG.LIST_QUOTE_APPROVERS", c => c.In("p_legal_entity_id", legalEntityId), ct))
+            .Select(x => x.AppUserId).ToHashSet();
+
+    public Task<List<RolePermission>> ListRolePermissionsAsync(CancellationToken ct = default) =>
+        QueryAsync<RolePermission>("CRM_SECURITY_PKG.LIST_ROLE_PERMISSION", c => c.In("p_role_id", null), ct);
 
     public async Task<(AppUser? User, List<UserRoleGrant> Roles)> GetUserByLoginAsync(string login, CancellationToken ct = default)
     {

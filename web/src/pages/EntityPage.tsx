@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { entitiesApi } from '../api/endpoints'
 import { entityMeta, metaByRoute, type EntityMeta } from '../meta/meta'
+import { useTableRights } from '../meta/permissions'
 import { RecordForm } from '../components/RecordForm'
 import { EditableTable } from '../components/EditableTable'
 import { useLookupMap } from '../components/hooks'
@@ -17,6 +18,7 @@ export default function EntityPage({ route, title, only }: {
 }) {
   const meta = metaByRoute[route]
   const qc = useQueryClient()
+  const rights = useTableRights().of(route)
   const [showInactive, setShowInactive] = useState(false)
   const [selected, setSelected] = useState<Row | null>(null)
   const list = useQuery({ queryKey: ['entity', route, showInactive], queryFn: () => entitiesApi.list<Row>(route, { activeOnly: !showInactive }) })
@@ -24,6 +26,7 @@ export default function EntityPage({ route, title, only }: {
     mutationFn: (r: Row) => entitiesApi.save<Row>(route, r),
     onSuccess: r => { setSelected(r); qc.invalidateQueries({ queryKey: ['entity', route] }); qc.invalidateQueries({ queryKey: ['lookup'] }) },
   })
+  const mayChange = selected?.[meta?.key] ? rights.edit : rights.create
   if (!meta) return <p>Unknown table.</p>
   const columns = meta.fields.filter(f => f.type !== 'text' && !f.readOnly).slice(0, 7)
   const rows = list.data?.filter(r => Object.entries(only ?? {}).every(([k, v]) => r[k] === v))
@@ -36,7 +39,7 @@ export default function EntityPage({ route, title, only }: {
         <div className="row gap">
           {meta.fields.some(f => f.name === 'isActive') &&
             <label className="inline"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} /> show inactive</label>}
-          <button className="btn primary" onClick={() => setSelected({ ...defaults(meta), ...only })}>New</button>
+          {rights.create && <button className="btn primary" onClick={() => setSelected({ ...defaults(meta), ...only })}>New</button>}
         </div>
       </div>
       <ErrorBox error={list.error ?? save.error} />
@@ -50,10 +53,10 @@ export default function EntityPage({ route, title, only }: {
         </table></div>
         {selected && (
           <div className="stack">
-            <Section title={selected[meta.key] ? 'Edit' : 'New'} actions={<>
-              <button className="btn small primary" disabled={save.isPending} onClick={() => save.mutate(selected)}>Save</button>
+            <Section title={!mayChange ? meta.label : selected[meta.key] ? 'Edit' : 'New'} actions={<>
+              {mayChange && <button className="btn small primary" disabled={save.isPending} onClick={() => save.mutate(selected)}>Save</button>}
               <button className="btn small" onClick={() => setSelected(null)}>Close</button></>}>
-              <RecordForm meta={meta} value={selected} onChange={setSelected} />
+              <RecordForm meta={meta} value={selected} onChange={setSelected} disabled={!mayChange} />
             </Section>
             {selected[meta.key] != null && children.map(c => <ChildTable key={c.route} meta={c} parentKey={meta.key} parentId={Number(selected[meta.key])} />)}
           </div>
@@ -75,12 +78,13 @@ function Cell({ meta, field, row }: { meta: EntityMeta; field: string; row: Row 
 
 function ChildTable({ meta, parentKey, parentId }: { meta: EntityMeta; parentKey: string; parentId: number }) {
   const qc = useQueryClient()
+  const rights = useTableRights().of(meta.route)
   const key = ['entity', meta.route, parentId]
   const q = useQuery({ queryKey: key, queryFn: () => entitiesApi.list<Row>(meta.route, { parentId }) })
   const cols = meta.fields.filter(f => f.name !== parentKey && !f.readOnly && f.type !== 'text').map(f => f.name).slice(0, 8)
   return (
     <Section title={meta.label}>
-      <EditableTable meta={meta} rows={q.data ?? []} columns={cols} editable
+      <EditableTable meta={meta} rows={q.data ?? []} columns={cols} editable={rights.create && rights.edit}
         newRow={() => ({ ...defaults(meta), [parentKey]: parentId })}
         onSave={async r => { await entitiesApi.save(meta.route, r); qc.invalidateQueries({ queryKey: key }) }}
         onDelete={meta.deletable ? async r => { await entitiesApi.del(meta.route, Number(r[meta.key]), Number(r.rowVersion)); qc.invalidateQueries({ queryKey: key }) } : undefined} />

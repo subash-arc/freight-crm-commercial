@@ -8,8 +8,8 @@ type Row = Record<string, unknown>
  * Inline grid editor for child rows (cargo, equipment, charges, terms...). Each row saves on its own,
  * carrying its rowVersion so the API can refuse a stale save.
  */
-export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRow, editable, onSave, onDelete, summary, cells = {} }: {
-  meta: EntityMeta; rows: Row[]; columns: string[]; readOnlyColumns?: string[]; newRow: () => Row
+export function EditableTable({ meta, rows, columns, readOnlyColumns = [], lockedColumns = [], newRow, editable, onSave, onDelete, summary, cells = {} }: {
+  meta: EntityMeta; rows: Row[]; columns: string[]; readOnlyColumns?: string[]; lockedColumns?: string[]; newRow: () => Row
   editable: boolean; onSave: (r: Row) => Promise<unknown>; onDelete?: (r: Row) => Promise<unknown>; summary?: (r: Row) => string
   /** Custom input for a column, e.g. one that edits two fields together. */
   cells?: Record<string, (row: Row, patch: (p: Row) => void, disabled: boolean) => ReactNode>
@@ -18,6 +18,7 @@ export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRo
   const [busy, setBusy] = useState<number | null>(null)
   useEffect(() => setDrafts(rows), [rows])
   const fields = [...columns, ...readOnlyColumns].map(c => meta.fields.find(f => f.name === c)!).filter(Boolean)
+  const locked = (name: string) => !editable || readOnlyColumns.includes(name) || lockedColumns.includes(name)
   const dirty = (i: number) => JSON.stringify(drafts[i]) !== JSON.stringify(rows[i])
 
   const patchRow = (i: number, p: Row) => setDrafts(d => d.map((x, k) => (k === i ? { ...x, ...p } : x)))
@@ -37,8 +38,8 @@ export function EditableTable({ meta, rows, columns, readOnlyColumns = [], newRo
               {fields.map(f => (
                 <td key={f.name} className={`col-${f.name}`}>
                   {cells[f.name]
-                    ? cells[f.name](r, p => patchRow(i, p), !editable || readOnlyColumns.includes(f.name))
-                    : <FieldInput field={f} value={r[f.name] as never} disabled={!editable || readOnlyColumns.includes(f.name)}
+                    ? cells[f.name](r, p => patchRow(i, p), locked(f.name))
+                    : <FieldInput field={f} value={r[f.name] as never} disabled={locked(f.name)}
                         onChange={v => patchRow(i, { [f.name]: v })} />}
                 </td>
               ))}

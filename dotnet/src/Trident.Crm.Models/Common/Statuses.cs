@@ -55,8 +55,7 @@ public static class ApprovalDecision
 
 public static class RoleCodes
 {
-    public const string Clerk = "CLERK";
-    public const string Supervisor = "SUPERVISOR";
+    public const string Executive = "EXECUTIVE";
     public const string Manager = "MANAGER";
     public const string Hod = "HOD";
     public const string Gm = "GM";

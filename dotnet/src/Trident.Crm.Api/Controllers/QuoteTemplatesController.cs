@@ -12,7 +12,7 @@ namespace Trident.Crm.Api.Controllers;
 [Route("api/quote-templates")]
 public sealed class QuoteTemplatesController(QuoteTemplateService templates) : ControllerBase
 {
-    /// <summary>Standard templates of the user's entities plus the user's own (supervisors also see their team's).</summary>
+    /// <summary>Standard templates of the user's entities plus the user's own (those who maintain standard templates see everyone's).</summary>
     [HttpGet]
     public Task<List<QuoteTemplate>> List([FromQuery] bool includeInactive = false, CancellationToken ct = default) =>
         templates.ListAsync(includeInactive, ct);
