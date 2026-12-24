@@ -22,14 +22,15 @@ public partial class QuoteHeader : AuditedEntity
     [Required, MaxLength(20), AllowedValues("IMPORT", "EXPORT", "CROSS_TRADE", "DOMESTIC")] public string Direction { get; set; } = "";
     [MaxLength(100)] public string? ServiceScope { get; set; }
     [MaxLength(100)] public string? CustomerRef { get; set; }
-    [MaxLength(20), AllowedValues("EMAIL", "PHONE", "PORTAL", "WALK_IN", "CRM", "TENDER")] public string? EnquiryChannel { get; set; }
+    [MaxLength(20), AllowedValues(null, "EMAIL", "PHONE", "PORTAL", "WALK_IN", "CRM", "TENDER")] public string? EnquiryChannel { get; set; }
     public DateTime? EnquiryReceivedAt { get; set; }
     [ReadOnlyColumn, Required, MaxLength(20), AllowedValues("OPEN", "IN_PREPARATION", "QUOTED", "NEGOTIATING", "WON", "HANDED_OVER", "LOST", "EXPIRED", "CANCELLED")] public string HeaderStatus { get; set; } = "OPEN";
     [ReadOnlyColumn] public long? CurrentVersionId { get; set; }
     [ReadOnlyColumn] public long? ApprovedVersionId { get; set; }
-    [ReadOnlyColumn, MaxLength(30), AllowedValues("PRICE", "TRANSIT_TIME", "SERVICE", "NO_RESPONSE", "CUSTOMER_CANCELLED", "COMPETITOR", "OTHER")] public string? LostReason { get; set; }
+    [ReadOnlyColumn, MaxLength(30), AllowedValues(null, "PRICE", "TRANSIT_TIME", "SERVICE", "NO_RESPONSE", "CUSTOMER_CANCELLED", "COMPETITOR", "OTHER")] public string? LostReason { get; set; }
     [ReadOnlyColumn, MaxLength(1000)] public string? LostRemarks { get; set; }
     [ReadOnlyColumn, MaxLength(200)] public string? CompetitorName { get; set; }
+    [ReadOnlyColumn, MaxLength(30), AllowedValues(null, "CUSTOMER_WITHDREW", "NO_CAPACITY", "COMPLIANCE", "CREDIT", "DUPLICATE", "OTHER")] public string? CancelReason { get; set; }
     [ReadOnlyColumn, MaxLength(50)] public string? HandoverJobRef { get; set; }
     [ReadOnlyColumn] public DateTime? HandedOverAt { get; set; }
 }

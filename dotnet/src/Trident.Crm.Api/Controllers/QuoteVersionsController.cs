@@ -82,10 +82,19 @@ public sealed class QuoteVersionsController(QuoteService quotes, QuoteEditServic
         return NoContent();
     }
 
-    /// <summary>Copy this sent version into a new draft revision. Returns the new version id.</summary>
+    /// <summary>Copy this version (sent, countered, expired, superseded or withdrawn) into a new draft. Returns the new version id.</summary>
     [HttpPost("revise")]
     public async Task<ActionResult<long>> Revise(long versionId, ReviseRequest req, CancellationToken ct) =>
         Ok(await quotes.ReviseAsync(versionId, req, ct));
+
+    /// <summary>Take back an offer that is with the customer. Returns the id of the draft to continue with.</summary>
+    [HttpPost("withdraw")]
+    public async Task<ActionResult<long>> Withdraw(long versionId, ReasonRequest req, CancellationToken ct) =>
+        Ok(await quotes.WithdrawOfferAsync(versionId, req, ct));
+
+    /// <summary>Drop a revision that was never sent. Returns the id of the version the quote falls back to.</summary>
+    [HttpPost("discard")]
+    public async Task<ActionResult<long>> Discard(long versionId, CancellationToken ct) => Ok(await quotes.DiscardAsync(versionId, ct));
 
     private static Type PartType(string part) =>
         QuoteEditService.Parts.TryGetValue(part, out var t) ? t : throw new NotFoundException($"Unknown quote part '{part}'.");

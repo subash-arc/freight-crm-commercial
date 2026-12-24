@@ -282,6 +282,7 @@ BEGIN
   add_function(50, 'QUOTE_SEND', 'Send to the customer', 'Quotations', 'Mark an approved version as sent.', 0, 0, 1, 0);
   add_function(60, 'QUOTE_ANSWER', 'Record the customer''s answer', 'Quotations', 'Accepted, countered or declined.', 0, 0, 1, 0);
   add_function(70, 'QUOTE_CLOSE', 'Mark as lost or cancel', 'Quotations', NULL, 0, 0, 1, 0);
+  add_function(75, 'QUOTE_REOPEN', 'Withdraw an offer or reopen a quotation', 'Quotations', 'Take back an offer the customer has not answered, and reopen a lost or cancelled quotation within 90 days.', 0, 0, 1, 0);
   add_function(80, 'QUOTE_HANDOVER', 'Hand over to Operations', 'Quotations', 'For a quotation the customer has accepted.', 0, 0, 1, 0);
   add_function(90, 'TEMPLATE', 'Own quotation templates', 'Templates', 'View includes the standard templates.', 1, 1, 1, 0);
   add_function(100, 'TEMPLATE_STANDARD', 'Standard templates', 'Templates', 'Create and change standard templates, and see and change the templates of other people.', 0, 0, 1, 0);
@@ -311,6 +312,7 @@ BEGIN
   allow('MANAGER', 'QUOTE_SEND', 0, 0, 1, 0);
   allow('MANAGER', 'QUOTE_ANSWER', 0, 0, 1, 0);
   allow('MANAGER', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('MANAGER', 'QUOTE_REOPEN', 0, 0, 1, 0);
   allow('MANAGER', 'QUOTE_HANDOVER', 0, 0, 1, 0);
   allow('MANAGER', 'TEMPLATE', 1, 1, 1, 0);
   allow('MANAGER', 'TEMPLATE_STANDARD', 0, 0, 1, 0);
@@ -326,6 +328,7 @@ BEGIN
   allow('HOD', 'QUOTE_SEND', 0, 0, 1, 0);
   allow('HOD', 'QUOTE_ANSWER', 0, 0, 1, 0);
   allow('HOD', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('HOD', 'QUOTE_REOPEN', 0, 0, 1, 0);
   allow('HOD', 'QUOTE_HANDOVER', 0, 0, 1, 0);
   allow('HOD', 'TEMPLATE', 1, 1, 1, 0);
   allow('HOD', 'TEMPLATE_STANDARD', 0, 0, 1, 0);
@@ -341,6 +344,7 @@ BEGIN
   allow('GM', 'QUOTE_SEND', 0, 0, 1, 0);
   allow('GM', 'QUOTE_ANSWER', 0, 0, 1, 0);
   allow('GM', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('GM', 'QUOTE_REOPEN', 0, 0, 1, 0);
   allow('GM', 'QUOTE_HANDOVER', 0, 0, 1, 0);
   allow('GM', 'TEMPLATE', 1, 1, 1, 0);
   allow('GM', 'TEMPLATE_STANDARD', 0, 0, 1, 0);

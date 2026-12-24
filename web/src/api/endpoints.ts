@@ -23,8 +23,8 @@ export interface QuoteSearchRow {
 }
 
 /** What the signed-in user may do with one quote; worked out by the API. */
-export interface QuoteRights { edit: boolean; send: boolean; answer: boolean; close: boolean; handover: boolean; seeCost: boolean; editCost: boolean }
-export interface QuoteDetail { rights: QuoteRights; header: QuoteHeader; versions: QuoteVersion[]; history: QuoteStatusHistory[]; warnings?: string[] }
+export interface QuoteRights { edit: boolean; send: boolean; answer: boolean; close: boolean; reopen: boolean; handover: boolean; seeCost: boolean; editCost: boolean }
+export interface QuoteDetail { rights: QuoteRights; header: QuoteHeader; versions: QuoteVersion[]; history: QuoteStatusHistory[]; reopenUntil?: string | null; warnings?: string[] }
 
 export interface VersionBundle {
   version: QuoteVersion; options: QuoteOption[]; cargo: QuoteCargoLine[]; legs: QuoteLeg[]
@@ -56,9 +56,12 @@ export const quotesApi = {
   search: (q: Record<string, string>) => api.get<QuoteSearchRow[]>('/quotes?' + new URLSearchParams(q)),
   create: (req: CreateQuoteRequest) => api.post<QuoteDetail>('/quotes', req),
   detail: (id: number) => api.get<QuoteDetail>(`/quotes/${id}`),
-  lost: (id: number, lostReason: string, remarks?: string, competitorName?: string) =>
-    api.post<void>(`/quotes/${id}/lost`, { lostReason, remarks, competitorName }),
-  handover: (id: number, jobRef?: string) => api.post<void>(`/quotes/${id}/handover`, { jobRef }),
+  saveHeader: (h: QuoteHeader) => api.put<QuoteHeader>(`/quotes/${h.quoteHeaderId}`, h),
+  lost: (id: number, body: Record<string, string>) => api.post<void>(`/quotes/${id}/lost`, body),
+  cancel: (id: number, body: Record<string, string>) => api.post<void>(`/quotes/${id}/cancel`, body),
+  /** Returns the id of the new draft. */
+  reopenQuote: (id: number, reason: string) => api.post<number>(`/quotes/${id}/reopen`, { reason }),
+  handover: (id: number, body: Record<string, string>) => api.post<void>(`/quotes/${id}/handover`, body),
   version: (vid: number) => api.get<VersionBundle>(`/quote-versions/${vid}`),
   saveVersion: (vid: number, v: QuoteVersion) => api.put<QuoteVersion>(`/quote-versions/${vid}`, v),
   savePart: <T>(vid: number, part: VersionPart, row: T) => api.post<T>(`/quote-versions/${vid}/${part}`, row),
@@ -68,9 +71,12 @@ export const quotesApi = {
   refreshFx: (vid: number) => api.post<VersionBundle>(`/quote-versions/${vid}/refresh-fx`),
   submit: (vid: number) => api.post<{ versionStatus: string; approvalStatus: string; reasons: string[] }>(`/quote-versions/${vid}/submit`),
   reopen: (vid: number) => api.post<void>(`/quote-versions/${vid}/reopen`),
-  send: (vid: number, sentTo: string) => api.post<void>(`/quote-versions/${vid}/send`, { sentTo }),
+  send: (vid: number, sentTo: string, remarks?: string) => api.post<void>(`/quote-versions/${vid}/send`, { sentTo, remarks }),
   respond: (vid: number, body: Record<string, unknown>) => api.post<void>(`/quote-versions/${vid}/respond`, body),
   revise: (vid: number, reason: string) => api.post<number>(`/quote-versions/${vid}/revise`, { reason }),
+  /** Both return the id of the version to continue with. */
+  withdraw: (vid: number, reason: string) => api.post<number>(`/quote-versions/${vid}/withdraw`, { reason }),
+  discard: (vid: number) => api.post<number>(`/quote-versions/${vid}/discard`),
   inbox: () => api.get<PendingApproval[]>('/approvals/inbox'),
   decide: (id: number, decision: string, rowVersion: number, comment?: string) =>
     api.post<void>(`/approvals/${id}/decision`, { decision, comment, rowVersion }),

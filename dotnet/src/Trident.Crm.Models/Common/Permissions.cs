@@ -28,6 +28,8 @@ public static class AppFunctions
     public const string QuoteSend = "QUOTE_SEND";
     public const string QuoteAnswer = "QUOTE_ANSWER";
     public const string QuoteClose = "QUOTE_CLOSE";
+    /// <summary>Take back an offer that is with the customer, or reopen a lost or cancelled quote.</summary>
+    public const string QuoteReopen = "QUOTE_REOPEN";
     public const string QuoteHandover = "QUOTE_HANDOVER";
     public const string Template = "TEMPLATE";
     public const string TemplateStandard = "TEMPLATE_STANDARD";

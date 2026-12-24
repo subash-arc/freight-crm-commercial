@@ -20,6 +20,7 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 | Upgrade | `CRM_09_upgrade_departments.sql` | Only for a database installed before department approvals: adds five department and delegation tables and the columns that go with them, `CRM_APPROVAL_PKG`, the seven departments and the new approval steps, then replaces `CRM_QUOTE_PKG`. The line manager step is switched off, not deleted. Run it after `CRM_07` and `CRM_08`, with the API stopped; safe to run twice. |
 | Upgrade | `CRM_10_upgrade_managed_logistics.sql` | Only for a database installed before managed logistics quotations: adds the price model and scope of management to quotes and templates, marks provider costs per quotation type, adds the type Managed logistics (4PL) with its terms, departments and one template, then replaces `CRM_MASTER_PKG`, `CRM_QUOTE_PKG` and `CRM_TEMPLATE_PKG`. Run it after `CRM_09`, with the API stopped; it stops before changing anything if 09 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Upgrade | `CRM_11_upgrade_entity_time.sql` | Only for a database installed before time per legal entity: adds `TIME_ZONE` to `CRM_LEGAL_ENTITY` (Saudi companies Asia/Riyadh, others Asia/Dubai), makes new rows take their time from the session, then replaces eight packages. Run it after `CRM_10`, with the API stopped; it stops before changing anything if 10 is missing. Rows that are already there keep the time they were recorded with. Safe to run again. |
+| Upgrade | `CRM_12_upgrade_status_flow.sql` | Only for a database installed before the full quote status flow: adds `CANCEL_REASON` to `CRM_QUOTE_HEADER` and the permission `QUOTE_REOPEN` (Manager, HOD, GM), then replaces `CRM_QUOTE_PKG`. Run it after `CRM_11`, with the API stopped; it stops before changing anything if 11 is missing. Existing quotes are not touched. Safe to run again. |
 | Users | `tools/add_administrator.sql` | Asks for a Microsoft user name and gives it the role ADMIN in every active legal entity, adding the user when missing. Changes nobody else. Safe to run again. |
 | Undo | `CRM_99_rollback.sql` | Drops only the 75 tables and 9 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
@@ -42,7 +43,7 @@ python db/tools/build_install.py
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_11`). `CRM_03` to `CRM_10` are kept as released and no longer generated; they stop on a database that is already past them |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_12`). `CRM_03` to `CRM_11` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 | `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
 | `seed/departments.sql` | Departments, the services they answer for, approval steps and delegation rules |
@@ -128,6 +129,27 @@ When the unit is left empty, the quotation type's unit for the code applies, the
 - `ADMIN` has no rows: it may do everything except approve quotations. Users, roles, permissions and webhooks are for administrators only.
 - `CAN_APPROVE` and `CAN_SEE_BUY_RATES` on `CRM_ROLE` follow `QUOTE_APPROVAL` and `QUOTE_COST`; do not set them by hand.
 - A new role (for example Finance Manager or CFO) is data: add it, then tick its permissions. A new function needs a row in `seed/role_permissions.sql` and a check in the API.
+
+## Quote status flow
+
+The version says what happened to an offer, the quote header where the deal stands. The rules are in .NET (`Lifecycle/QuoteLifecycle.cs`, `QuoteService`).
+
+| Action | From | Version | Quote header | Permission |
+|---|---|---|---|---|
+| Send | released version | `SENT`, the offer before it `SUPERSEDED` | `QUOTED`, or stays `NEGOTIATING` | `QUOTE_SEND` |
+| Customer countered / accepted / declined | offer with the customer | `COUNTERED` / `ACCEPTED` / `DECLINED` | `NEGOTIATING` / `WON` / `LOST` | `QUOTE_ANSWER` |
+| Validity ends (hourly job) | offer with the customer | `EXPIRED` | `EXPIRED`, unless a revision is in preparation | |
+| Revise | any version that is not in preparation or accepted, while the quote is open | new `DRAFT` | `NEGOTIATING` with an offer still running, else `IN_PREPARATION` | `QUOTE` |
+| Discard | version never sent, with an earlier offer | `WITHDRAWN` | back to the status of that offer | `QUOTE` |
+| Withdraw the offer | offer with the customer | `WITHDRAWN`, new `DRAFT` | `IN_PREPARATION` | `QUOTE_REOPEN` |
+| Mark as lost / cancel | any open quote, also an expired one | offer `DECLINED` / `WITHDRAWN` | `LOST` (`LOST_REASON`) / `CANCELLED` (`CANCEL_REASON`) | `QUOTE_CLOSE` |
+| Reopen | `LOST` or `CANCELLED`, within 90 days | new `DRAFT` | `IN_PREPARATION`, reasons cleared | `QUOTE_REOPEN` |
+| Hand over | `WON` | | `HANDED_OVER` | `QUOTE_HANDOVER` |
+
+- One version is in preparation at a time. Accepting, declining, cancelling or losing a quote withdraws it and cancels its open approvals.
+- A draft copied from an offer that is no longer running is valid from today for the same number of days, at today's exchange rates. Buy rates are copied as they are.
+- Every new version needs approval again. Whoever starts it counts as its preparer and cannot approve it.
+- Customer, pricing basis and direction are fixed once a version was sent. Contact, branch, salesperson, reference and enquiry details stay editable until the quote is won or closed.
 
 ## Department approvals
 

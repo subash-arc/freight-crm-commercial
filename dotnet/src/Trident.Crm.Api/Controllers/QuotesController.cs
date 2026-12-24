@@ -41,11 +41,15 @@ public sealed class QuotesController(QuoteService quotes) : ControllerBase
     }
 
     [HttpPost("{id:long}/cancel")]
-    public async Task<IActionResult> Cancel(long id, [FromBody] string? remarks, CancellationToken ct)
+    public async Task<IActionResult> Cancel(long id, CancelRequest req, CancellationToken ct)
     {
-        await quotes.CancelAsync(id, remarks, ct);
+        await quotes.CancelAsync(id, req, ct);
         return NoContent();
     }
+
+    /// <summary>Reopen a lost or cancelled quote with a new draft of its last version. Returns the new version id.</summary>
+    [HttpPost("{id:long}/reopen")]
+    public async Task<ActionResult<long>> Reopen(long id, ReasonRequest req, CancellationToken ct) => Ok(await quotes.ReopenQuoteAsync(id, req, ct));
 
     /// <summary>Hand a won quote to Operations; publishes quote.handover.requested with the accepted version.</summary>
     [HttpPost("{id:long}/handover")]

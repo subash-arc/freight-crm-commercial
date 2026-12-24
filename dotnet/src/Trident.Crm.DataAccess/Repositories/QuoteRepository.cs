@@ -13,7 +13,7 @@ public interface IQuoteRepository
     Task<long> CloneVersionAsync(long sourceVersionId, int newVersionNo, string reason, long userId, CancellationToken ct = default);
     Task SetVersionStatusAsync(long versionId, string status, string? approvalStatus, string? sentTo, string? remarks, long userId, CancellationToken ct = default);
     Task SetHeaderStatusAsync(long headerId, string? status, long? currentVersionId, long? approvedVersionId, string? lostReason,
-        string? lostRemarks, string? competitor, string? handoverJobRef, string? remarks, long userId, CancellationToken ct = default);
+        string? lostRemarks, string? competitor, string? cancelReason, string? handoverJobRef, string? remarks, long userId, CancellationToken ct = default);
     Task UpdateVersionTotalsAsync(QuoteVersion totals, long userId, CancellationToken ct = default);
     Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(CancellationToken ct = default);
     Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(long legalEntityId, DateTime asOf, CancellationToken ct = default);
@@ -94,7 +94,7 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
     }
 
     public async Task SetHeaderStatusAsync(long headerId, string? status, long? currentVersionId, long? approvedVersionId,
-        string? lostReason, string? lostRemarks, string? competitor, string? handoverJobRef, string? remarks, long userId,
+        string? lostReason, string? lostRemarks, string? competitor, string? cancelReason, string? handoverJobRef, string? remarks, long userId,
         CancellationToken ct = default)
     {
         await using var cmd = await Session.CreateProcedureAsync(Pkg + "SET_HEADER_STATUS", ct);
@@ -105,6 +105,7 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
         cmd.In("p_lost_reason", lostReason);
         cmd.In("p_lost_remarks", lostRemarks);
         cmd.In("p_competitor_name", competitor);
+        cmd.In("p_cancel_reason", cancelReason);
         cmd.In("p_handover_job_ref", handoverJobRef);
         cmd.In("p_remarks", remarks);
         cmd.In("p_user_id", userId);

@@ -402,6 +402,7 @@ export interface QuoteHeader extends Audited {
   lostReason?: 'PRICE' | 'TRANSIT_TIME' | 'SERVICE' | 'NO_RESPONSE' | 'CUSTOMER_CANCELLED' | 'COMPETITOR' | 'OTHER' | null;
   lostRemarks?: string | null;
   competitorName?: string | null;
+  cancelReason?: 'CUSTOMER_WITHDREW' | 'NO_CAPACITY' | 'COMPLIANCE' | 'CREDIT' | 'DUPLICATE' | 'OTHER' | null;
   handoverJobRef?: string | null;
   handedOverAt?: string | null;
 }
