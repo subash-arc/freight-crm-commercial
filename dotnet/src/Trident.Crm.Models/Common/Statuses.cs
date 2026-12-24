@@ -50,6 +50,8 @@ public static class ApprovalDecision
     public const string Approved = "APPROVED";
     public const string Rejected = "REJECTED";
     public const string Returned = "RETURNED";
+    /// <summary>Passed up to the role that approves whole quotations, instead of being decided.</summary>
+    public const string Forwarded = "FORWARDED";
     public const string Cancelled = "CANCELLED";
 }
 

@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteRepository, QuoteRepository>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();
         services.AddScoped<IMasterRepository, MasterRepository>();
+        services.AddScoped<IApprovalRepository, ApprovalRepository>();
         services.AddScoped<IRateRepository, RateRepository>();
         services.AddScoped<IIntegrationRepository, IntegrationRepository>();
         return services;

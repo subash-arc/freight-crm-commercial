@@ -45,6 +45,8 @@ public sealed class QuoteService(
     FxService fx,
     QuoteTemplateService templates,
     ApprovalEngine approvalEngine,
+    ApproverDirectoryLoader approverDirectory,
+    IApprovalRepository approvalData,
     IEventPublisher events)
 {
     private const string Aggregate = "QUOTE";
@@ -487,6 +489,10 @@ public sealed class QuoteService(
             }
 
             var totalSell = (v.TotalSellBase ?? 0m) - (v.TotalPassThroughBase ?? 0m);
+            var rules = await refData.AllAsync<ApprovalRule>(ct);
+            var inForce = rules.Where(r => r.IsActive && (r.LegalEntityId is null || r.LegalEntityId == header.LegalEntityId)).ToList();
+            var setup = await refData.QuotationTypeAsync(header.QuotationTypeId, ct);
+            var names = (await refData.ServiceTypesAsync(ct)).ToDictionary(kv => kv.Key, kv => setup.NameOf(kv.Value));
             var ctx = new ApprovalContext
             {
                 LegalEntityId = header.LegalEntityId,
@@ -494,6 +500,9 @@ public sealed class QuoteService(
                 QuotationTypeId = header.QuotationTypeId,
                 CustomerSegment = customer.CustomerSegment,
                 Activities = calc.Activities,
+                Departments = inForce.All(r => r.ApproverType != "DEPARTMENT") ? []
+                    : DepartmentRouting.Split(b, calc.PricedOptionId, header.LegalEntityId, setup.Id, await refData.AllAsync<Department>(ct),
+                        await approvalData.ListDepartmentServicesAsync(ct), names),
                 TotalMarginBase = v.MarginBase ?? 0m,
                 TotalSellBase = totalSell,
                 CreditExposureBase = QuoteCalculator.CreditExposure(totalSell, calc, v.PaymentTermsDays ?? customer.CreditTermsDays ?? 0),
@@ -505,11 +514,9 @@ public sealed class QuoteService(
                 HasManualBuyRate = b.Charges.Any(c => c.BuySource == "MANUAL"),
                 CreatorLineManagerId = await ApproverAboveAsync(user, header, v, ct)
             };
-            var rules = await refData.AllAsync<ApprovalRule>(ct);
             var policies = await master.ListMarginPoliciesInForceAsync(header.LegalEntityId, DateTime.Today, ct);
-            var setup = await refData.QuotationTypeAsync(header.QuotationTypeId, ct);
-            var names = (await refData.ServiceTypesAsync(ct)).ToDictionary(kv => kv.Key, kv => setup.NameOf(kv.Value));
-            var steps = approvalEngine.Evaluate(ctx, rules, policies, names);
+            var steps = (await approverDirectory.LoadAsync(ct)).Route(approvalEngine.Evaluate(ctx, rules, policies, names), header.LegalEntityId,
+                new HashSet<long> { header.OwnerUserId, v.CreatedById ?? 0 });
 
             // an earlier round of approvals never carries over
             foreach (var old in b.Approvals.Where(a => a.Decision == ApprovalDecision.Pending))
@@ -531,16 +538,19 @@ public sealed class QuoteService(
                 await approvals.SaveAsync(new QuoteApproval
                 {
                     QuoteVersionId = versionId, ApprovalRuleId = s.ApprovalRuleId, StepNo = s.StepNo,
-                    RequiredRoleId = s.RequiredRoleId, AssignedToId = s.AssignedToId, TriggerReason = Truncate(s.Reason, 500)
+                    RequiredRoleId = s.RequiredRoleId, AssignedToId = s.AssignedToId, TriggerReason = Truncate(s.Reason, 500),
+                    DepartmentId = s.DepartmentId, ScopeText = s.ScopeText is null ? null : Truncate(s.ScopeText, 500), ScopeSellBase = s.SellBase, ScopeMarginBase = s.MarginBase
                 }, user.UserId, ct);
             }
             await quotes.SetVersionStatusAsync(versionId, VersionStatus.PendingApproval, ApprovalStatus.Pending, null,
-                string.Join(" | ", steps.Select(s => s.Reason)), user.UserId, ct);
+                Truncate(string.Join(" | ", steps.Select(Label).Distinct()), 500), user.UserId, ct);
             await events.PublishAsync(CrmEvents.ApprovalRequested, Aggregate, header.QuoteHeaderId!.Value,
                 new { header.QuoteNo, versionId, v.VersionNo, v.MarginPct, steps }, user.UserId, ct);
-            return new SubmitResult(VersionStatus.PendingApproval, ApprovalStatus.Pending, steps.Select(s => s.Reason).ToList());
+            return new SubmitResult(VersionStatus.PendingApproval, ApprovalStatus.Pending, steps.Select(Label).Distinct().ToList());
         }, ct);
     }
+
+    private static string Label(ApprovalStep s) => s.DepartmentName is null || s.DepartmentId is null ? s.Reason : $"{s.DepartmentName}: {s.Reason}";
 
     /// <summary>The line manager who signs off; when that person's role cannot approve, the next one up who can.</summary>
     private async Task<long?> ApproverAboveAsync(CurrentUser user, QuoteHeader header, QuoteVersion v, CancellationToken ct) =>

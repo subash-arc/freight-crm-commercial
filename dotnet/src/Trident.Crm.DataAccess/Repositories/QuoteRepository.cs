@@ -15,7 +15,7 @@ public interface IQuoteRepository
     Task SetHeaderStatusAsync(long headerId, string? status, long? currentVersionId, long? approvedVersionId, string? lostReason,
         string? lostRemarks, string? competitor, string? handoverJobRef, string? remarks, long userId, CancellationToken ct = default);
     Task UpdateVersionTotalsAsync(QuoteVersion totals, long userId, CancellationToken ct = default);
-    Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(long userId, CancellationToken ct = default);
+    Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(CancellationToken ct = default);
     Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(DateTime asOf, CancellationToken ct = default);
 }
 
@@ -129,8 +129,8 @@ public sealed class QuoteRepository(IDbSession session) : RepositoryBase(session
         await ExecuteAsync(cmd, ct);
     }
 
-    public Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(long userId, CancellationToken ct = default) =>
-        QueryAsync<PendingApprovalRow>(Pkg + "LIST_PENDING_APPROVALS", c => c.In("p_user_id", userId), ct);
+    public Task<List<PendingApprovalRow>> ListPendingApprovalsAsync(CancellationToken ct = default) =>
+        QueryAsync<PendingApprovalRow>(Pkg + "LIST_PENDING_APPROVALS", _ => { }, ct);
 
     public Task<List<VersionToExpireRow>> ListVersionsToExpireAsync(DateTime asOf, CancellationToken ct = default) =>
         QueryAsync<VersionToExpireRow>(Pkg + "LIST_VERSIONS_TO_EXPIRE", c => c.In("p_as_of", asOf), ct);

@@ -13,6 +13,8 @@ public sealed class ApprovalContext
     public long? QuotationTypeId { get; init; }
     public string? CustomerSegment { get; init; }
     public required IReadOnlyList<ActivityMargin> Activities { get; init; }
+    /// <summary>The departments in the quote; needed when a rule asks for a department's approval.</summary>
+    public IReadOnlyList<DepartmentShare> Departments { get; init; } = [];
     public decimal TotalMarginBase { get; init; }
     public decimal TotalSellBase { get; init; }
     /// <summary>What the customer can owe at one time under this quote; null = the whole quote.</summary>
@@ -29,12 +31,14 @@ public sealed class ApprovalContext
     public DateTime AsOf { get; init; } = DateTime.Today;
 }
 
-public sealed record ApprovalStep(long? ApprovalRuleId, int StepNo, long? RequiredRoleId, long? AssignedToId, string Reason);
+public sealed record ApprovalStep(long? ApprovalRuleId, int StepNo, long? RequiredRoleId, long? AssignedToId, string Reason,
+    long? DepartmentId = null, string? DepartmentName = null, string? ScopeText = null, decimal? SellBase = null, decimal? MarginBase = null);
 
 /// <summary>
 /// Turns margin policies (per activity) and approval rules (data, not code) into approval steps.
-/// With the seeded rules: every quote goes to the creator's line manager; any activity below its own target adds
-/// HOD; any activity below its floor, or a credit breach, adds GM. Each activity is judged against its own policy.
+/// With the seeded rules: every department in the quote reviews (Manager) and approves (HOD) its own services; any activity
+/// below its own target or floor, or a credit breach, adds the GM. Each activity is judged against its own policy.
+/// A DEPARTMENT rule gives one step per department and looks at the margin of that department's services only.
 /// </summary>
 public sealed class ApprovalEngine
 {
@@ -51,7 +55,14 @@ public sealed class ApprovalEngine
 
         foreach (var rule in activeRules)
         {
-            var reason = Check(rule, ctx, policies, serviceNames);
+            if (rule.ApproverType == "DEPARTMENT")
+            {
+                foreach (var d in ctx.Departments)
+                    if (Check(rule, ctx, d.Activities, d.MarginBase, policies, serviceNames) is { } why)
+                        steps.Add(new ApprovalStep(rule.ApprovalRuleId, rule.StepNo, rule.RequiredRoleId, null, why, d.DepartmentId, d.Name, d.ScopeText, d.SellBase, d.MarginBase));
+                continue;
+            }
+            var reason = Check(rule, ctx, ctx.Activities, ctx.TotalMarginBase, policies, serviceNames);
             if (reason is null) continue;
 
             long? assignee = null;
@@ -63,15 +74,15 @@ public sealed class ApprovalEngine
             steps.Add(new ApprovalStep(rule.ApprovalRuleId, rule.StepNo, rule.RequiredRoleId, assignee, reason));
         }
 
-        // one step per (step no, approver): merge reasons of rules that land on the same person or role
+        // one step per (step no, department, approver): merge reasons of rules that land on the same person or role
         return steps
-            .GroupBy(s => (s.StepNo, s.RequiredRoleId, s.AssignedToId))
+            .GroupBy(s => (s.StepNo, s.DepartmentId, s.RequiredRoleId, s.AssignedToId))
             .Select(g => g.First() with { Reason = string.Join("; ", g.Select(s => s.Reason).Distinct()) })
             .OrderBy(s => s.StepNo)
             .ToList();
     }
 
-    private static string? Check(ApprovalRule rule, ApprovalContext ctx, IReadOnlyList<MarginPolicy> policies,
+    private static string? Check(ApprovalRule rule, ApprovalContext ctx, IReadOnlyList<ActivityMargin> activities, decimal margin, IReadOnlyList<MarginPolicy> policies,
         IReadOnlyDictionary<long, string>? names)
     {
         string Name(long id) => names is not null && names.TryGetValue(id, out var n) ? n : $"service {id}";
@@ -84,7 +95,7 @@ public sealed class ApprovalEngine
 
             case "MARGIN_BELOW_TARGET":
             {
-                var hits = ctx.Activities
+                var hits = activities
                     .Select(a => (a, p: PolicyFor(a.ServiceTypeId, ctx, policies)))
                     .Where(x => x.a.MarginPct is not null && x.a.MarginPct < (x.p?.TargetMarginPct ?? FallbackTargetPct))
                     .Select(x => $"{Name(x.a.ServiceTypeId)} margin {Pct(x.a.MarginPct)} below target {Pct(x.p?.TargetMarginPct ?? FallbackTargetPct)}")
@@ -94,7 +105,7 @@ public sealed class ApprovalEngine
 
             case "MARGIN_BELOW_FLOOR":
             {
-                var hits = ctx.Activities
+                var hits = activities
                     .Select(a => (a, p: PolicyFor(a.ServiceTypeId, ctx, policies)))
                     .Where(x => x.a.MarginPct is not null && x.a.MarginPct < (x.p?.FloorMarginPct ?? FallbackFloorPct))
                     .Select(x => $"{Name(x.a.ServiceTypeId)} margin {Pct(x.a.MarginPct)} below floor {Pct(x.p?.FloorMarginPct ?? FallbackFloorPct)}")
@@ -105,9 +116,9 @@ public sealed class ApprovalEngine
             case "MIN_MARGIN_AMOUNT":
             {
                 var min = rule.ThresholdValue
-                          ?? ctx.Activities.Select(a => PolicyFor(a.ServiceTypeId, ctx, policies)?.MinMarginAmount).Max();
-                return min is not null && ctx.TotalMarginBase < min
-                    ? $"Margin {ctx.TotalMarginBase:0.00} below minimum {min:0.00}" : null;
+                          ?? activities.Select(a => PolicyFor(a.ServiceTypeId, ctx, policies)?.MinMarginAmount).Max();
+                return min is not null && margin < min
+                    ? $"Margin {margin:0.00} below minimum {min:0.00}" : null;
             }
 
             case "CREDIT_LIMIT_BREACH":
@@ -124,7 +135,7 @@ public sealed class ApprovalEngine
             case "VALIDITY_EXCEEDED":
             {
                 var max = rule.ThresholdValue
-                          ?? ctx.Activities.Select(a => (decimal?)PolicyFor(a.ServiceTypeId, ctx, policies)?.DefaultValidityDays).Min();
+                          ?? activities.Select(a => (decimal?)PolicyFor(a.ServiceTypeId, ctx, policies)?.DefaultValidityDays).Min();
                 return max is not null && ctx.ValidityDays > max ? $"Validity {ctx.ValidityDays} days exceeds {max:0} days" : null;
             }
 

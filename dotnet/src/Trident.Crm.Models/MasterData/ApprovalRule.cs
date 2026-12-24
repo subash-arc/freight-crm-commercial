@@ -13,7 +13,7 @@ public partial class ApprovalRule : AuditedEntity
     [Required, MaxLength(150)] public string RuleName { get; set; } = "";
     [Required, MaxLength(30), AllowedValues("ALWAYS", "MARGIN_BELOW_TARGET", "MARGIN_BELOW_FLOOR", "MIN_MARGIN_AMOUNT", "CREDIT_LIMIT_BREACH", "MANUAL_BUY_RATE", "VALIDITY_EXCEEDED", "PAYMENT_TERMS_EXCEEDED")] public string ConditionType { get; set; } = "";
     public decimal? ThresholdValue { get; set; }
-    [Required, MaxLength(20), AllowedValues("LINE_MANAGER", "ROLE")] public string ApproverType { get; set; } = "";
+    [Required, MaxLength(20), AllowedValues("LINE_MANAGER", "ROLE", "DEPARTMENT")] public string ApproverType { get; set; } = "";
     public long? RequiredRoleId { get; set; }
     public int StepNo { get; set; }
     public long? LegalEntityId { get; set; }
