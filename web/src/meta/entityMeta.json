@@ -4012,6 +4012,32 @@
         "maxLength": 10
       },
       {
+        "name": "deliverySpeed",
+        "label": "Delivery speed",
+        "type": "string",
+        "maxLength": 20,
+        "options": [
+          "SAME_DAY",
+          "NEXT_DAY",
+          "STANDARD"
+        ]
+      },
+      {
+        "name": "includedWeightKg",
+        "label": "Weight included (kg)",
+        "type": "decimal"
+      },
+      {
+        "name": "attemptsIncluded",
+        "label": "Delivery attempts included",
+        "type": "int"
+      },
+      {
+        "name": "cashOnDelivery",
+        "label": "Cash on delivery",
+        "type": "bool"
+      },
+      {
         "name": "volumetricDivisor",
         "label": "Volumetric divisor",
         "type": "decimal",

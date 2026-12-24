@@ -186,4 +186,14 @@ public class QuoteTemplateTests
         LegDetails.ApplyTemplateJson(copy, t.Legs[0].Leg.DetailJson);
         Assert.Equal(("TEMP_CONTROLLED", 500), (copy.StorageType, copy.PalletPositions));
     }
+
+    [Fact]
+    public void Delivery_details_reach_the_template_and_the_new_quote()
+    {
+        var json = LegDetails.ToTemplateJson(
+            new LegCourier { ProductType = "PARCEL", DeliverySpeed = "SAME_DAY", IncludedWeightKg = 5, AttemptsIncluded = 2, CashOnDelivery = true }, false);
+        var copy = new LegCourier();
+        LegDetails.ApplyTemplateJson(copy, json);
+        Assert.Equal(("SAME_DAY", 5m, 2, true), (copy.DeliverySpeed, copy.IncludedWeightKg, copy.AttemptsIncluded, copy.CashOnDelivery));
+    }
 }

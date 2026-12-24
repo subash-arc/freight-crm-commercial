@@ -9,6 +9,7 @@ const PLAIN_WORDS: Record<string, Record<string, string>> = {
   quoteVersion: { cargoReadyDate: 'Start date' },
   quoteLeg: { originLocationId: 'From', destinationLocationId: 'To', pickupAddress: 'Collection address', estTransitDays: 'Days needed', preferredVendorId: 'Subcontractor' },
   legRoad: { truckTypeId: 'Vehicle type', distanceKm: 'Distance (km)', dropCount: 'Number of drops' },
+  legCourier: { productType: 'Parcel type', courierId: 'Delivery company', zoneCode: 'Delivery zone' },
   legEquipment: { equipmentTypeId: 'Vehicle', isOverweight: 'Heavy load', isOog: 'Oversize load' },
   quoteCargoLine: { commodity: 'Goods', packageCount: 'Packages', isDg: 'Hazardous', cargoValue: 'Value', cargoValueCurrencyId: 'Value currency' },
   quoteCharge: { chargeCodeId: 'Charge', basis: 'Unit' },
@@ -19,10 +20,10 @@ for (const [quote, template] of [['quoteLeg', 'templateLeg'], ['legEquipment', '
 /** Fields that only make sense when goods move as freight across a border. */
 const FREIGHT_ONLY = new Set(['direction', 'incotermId', 'incotermPlace', 'validityBasis', 'shipperId', 'consigneeId', 'notifyPartyId',
   'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'borderCrossings', 'transitPermitRequired',
-  'isGroupage', 'ownership', 'chargeSide', 'dgClass', 'unNo'])
+  'isGroupage', 'ownership', 'chargeSide', 'dgClass', 'unNo', 'deliveryTerms', 'dutyRiskBufferPct', 'volumetricDivisor', 'chargeableWeightKg'])
 
-/** Fields of a contract billed by the month; freight is priced per job. */
-const CONTRACT_ONLY = new Set(['termMonths', 'ratePeriod', 'minMonthlyAmount'])
+/** Fields freight does not use: contracts billed by the month, and what a home delivery includes. */
+const LOCAL_ONLY = new Set(['termMonths', 'ratePeriod', 'minMonthlyAmount', 'deliverySpeed', 'includedWeightKg', 'attemptsIncluded', 'cashOnDelivery'])
 
 /** What a quotation type offers and the words it uses. */
 export interface TypeSetup {
@@ -61,7 +62,7 @@ function build(type: QuotationType | undefined, offered: QuotationTypeService[],
       const words = isFreight ? undefined : PLAIN_WORDS[entity]
       return words ? { ...meta, fields: meta.fields.map(f => (words[f.name] ? { ...f, label: words[f.name] } : f)) } : meta
     },
-    fields: names => names.filter(n => !(isFreight ? CONTRACT_ONLY : FREIGHT_ONLY).has(n)),
+    fields: names => names.filter(n => !(isFreight ? LOCAL_ONLY : FREIGHT_ONLY).has(n)),
   }
 }
 
