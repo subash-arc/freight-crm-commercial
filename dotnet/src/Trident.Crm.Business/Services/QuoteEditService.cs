@@ -31,6 +31,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         ["customs"] = typeof(LegCustoms),
         ["customs-lines"] = typeof(LegCustomsLine),
         ["courier"] = typeof(LegCourier),
+        ["warehouse"] = typeof(LegWarehouse),
         ["equipment"] = typeof(LegEquipment),
         ["charges"] = typeof(QuoteCharge),
         ["terms"] = typeof(QuoteTerm)
@@ -90,7 +91,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
         if (before?.ServiceTypeId != leg.ServiceTypeId) setup.EnsureOffers(st);
     }
 
-    /// <summary>A new leg gets its empty mode-detail row (air, ocean, road, rail, courier, customs) so the editor can fill it in.</summary>
+    /// <summary>A new leg gets its empty mode-detail row (air, ocean, road, rail, courier, warehouse, customs) so the editor can fill it in.</summary>
     private async Task CreateLegDetailAsync(QuoteLeg leg, long userId, CancellationToken ct)
     {
         var types = await refData.ServiceTypesAsync(ct);
@@ -115,6 +116,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
             case LegRoad d: await sp.GetRequiredService<ICrudRepository<LegRoad>>().SaveAsync(d, userId, ct); break;
             case LegRail d: await sp.GetRequiredService<ICrudRepository<LegRail>>().SaveAsync(d, userId, ct); break;
             case LegCourier d: await sp.GetRequiredService<ICrudRepository<LegCourier>>().SaveAsync(d, userId, ct); break;
+            case LegWarehouse d: await sp.GetRequiredService<ICrudRepository<LegWarehouse>>().SaveAsync(d, userId, ct); break;
             case LegCustoms d: await sp.GetRequiredService<ICrudRepository<LegCustoms>>().SaveAsync(d, userId, ct); break;
         }
     }
@@ -173,6 +175,7 @@ public sealed class QuoteEditService(IServiceProvider sp, ICurrentUserAccessor c
             if (before?.ChargeCodeId != c.ChargeCodeId) setup.EnsureOffers(code);
         }
         c.Basis = await CheckChargeLineAsync(c.ChargeCodeId, c.ChargeSide, c.EquipmentTypeId, c.Basis, ct) ?? "";
+        c.RatePeriod = setup.PeriodFor(c.RatePeriod);
         QuoteCalculator.EnsureBuyCurrency(c.BuyRate, c.BuyCurrencyId, c.Description ?? code.ChargeName);
         if (string.IsNullOrEmpty(c.Basis)) c.Basis = setup.BasisFor(c.ChargeCodeId) ?? code.DefaultBasis ?? await ServiceBasisAsync(c.QuoteLegId, ct);
 

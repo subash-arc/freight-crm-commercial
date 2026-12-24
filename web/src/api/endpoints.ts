@@ -1,6 +1,6 @@
 import { api } from './client'
 import type { QuoteHeader, QuoteVersion, QuoteStatusHistory, QuoteOption, QuoteCargoLine, QuoteLeg, LegAir, LegOcean,
-  LegRoad, LegRail, LegCustoms, LegCustomsLine, LegCourier, LegEquipment, QuoteCharge, QuoteTerm, QuoteApproval,
+  LegRoad, LegRail, LegCustoms, LegCustomsLine, LegCourier, LegWarehouse, LegEquipment, QuoteCharge, QuoteTerm, QuoteApproval,
   RateImportBatch, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
 
 export interface CurrentUser {
@@ -22,7 +22,7 @@ export interface QuoteDetail { header: QuoteHeader; versions: QuoteVersion[]; hi
 export interface VersionBundle {
   version: QuoteVersion; options: QuoteOption[]; cargo: QuoteCargoLine[]; legs: QuoteLeg[]
   air: LegAir[]; ocean: LegOcean[]; road: LegRoad[]; rail: LegRail[]; customs: LegCustoms[]
-  customsLines: LegCustomsLine[]; courier: LegCourier[]; equipment: LegEquipment[]
+  customsLines: LegCustomsLine[]; courier: LegCourier[]; warehouse: LegWarehouse[]; equipment: LegEquipment[]
   charges: QuoteCharge[]; terms: QuoteTerm[]; approvals: QuoteApproval[]
 }
 
@@ -35,12 +35,12 @@ export interface PendingApproval {
 export interface CreateQuoteRequest {
   legalEntityId: number; customerId: number; contactId?: number | null; quotationTypeId?: number | null; quoteType: string; direction: string
   customerRef?: string; enquiryChannel?: string; quoteCurrencyId: number; incotermId?: number | null
-  incotermPlace?: string; cargoReadyDate?: string | null; services: string[]
+  incotermPlace?: string; cargoReadyDate?: string | null; termMonths?: number | null; services: string[]
   quoteTemplateId?: number | null
 }
 
 export type VersionPart = 'options' | 'cargo' | 'legs' | 'air' | 'ocean' | 'road' | 'rail' | 'customs'
-  | 'customs-lines' | 'courier' | 'equipment' | 'charges' | 'terms'
+  | 'customs-lines' | 'courier' | 'warehouse' | 'equipment' | 'charges' | 'terms'
 
 export const quotesApi = {
   me: () => api.get<CurrentUser>('/me'),

@@ -1,3 +1,4 @@
+import type { TemplateCharge } from '../api/types'
 import type { TypeSetup } from '../meta/quotationTypes'
 import { RefSelect } from './FieldInput'
 
@@ -17,3 +18,14 @@ export const vehicleCell = (setup: TypeSetup): Cells => setup.isFreight ? {} : {
     <RefSelect entity="equipmentType" value={(r as Ids).equipmentTypeId || null} required disabled={disabled}
       filter={e => e.equipmentClass === 'TRUCK'} onChange={v => patch({ equipmentTypeId: v ?? 0 })} />),
 }
+
+const PERIODS = [['', 'Each time'], ['DAY', 'Per day'], ['WEEK', 'Per week'], ['MONTH', 'Per month'], ['ONCE', 'Once']]
+
+/** How often the rate is charged. Left empty, the quantity is what is expected per month. */
+export const PeriodSelect = ({ value, onChange, disabled }: {
+  value?: string | null; onChange: (v: TemplateCharge['ratePeriod']) => void; disabled?: boolean
+}) => (
+  <select aria-label="Rate period" value={value ?? ''} disabled={disabled} onChange={e => onChange((e.target.value || null) as TemplateCharge['ratePeriod'])}>
+    {PERIODS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+  </select>
+)

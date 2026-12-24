@@ -8,7 +8,7 @@ using Trident.Crm.Models.Quotes;
 
 namespace Trident.Crm.Business.Services;
 
-/// <summary>The mode-detail row of a leg (air, ocean, road, rail, courier, customs), chosen by the service type's mode group.</summary>
+/// <summary>The mode-detail row of a leg (air, ocean, road, rail, courier, warehouse, customs), chosen by the service type's mode group.</summary>
 public static class LegDetails
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -27,6 +27,7 @@ public static class LegDetails
         "ROAD" => new LegRoad { QuoteLegId = legId, QuoteVersionId = versionId },
         "RAIL" => new LegRail { QuoteLegId = legId, QuoteVersionId = versionId },
         "COURIER" => new LegCourier { QuoteLegId = legId, QuoteVersionId = versionId, ProductType = "PARCEL", VolumetricDivisor = st.VolumetricDivisor ?? 5000m },
+        "WAREHOUSE" => new LegWarehouse { QuoteLegId = legId, QuoteVersionId = versionId },
         "CUSTOMS" => new LegCustoms
         {
             QuoteLegId = legId, QuoteVersionId = versionId,

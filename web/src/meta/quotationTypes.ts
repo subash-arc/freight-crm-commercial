@@ -21,6 +21,9 @@ const FREIGHT_ONLY = new Set(['direction', 'incotermId', 'incotermPlace', 'valid
   'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'borderCrossings', 'transitPermitRequired',
   'isGroupage', 'ownership', 'chargeSide', 'dgClass', 'unNo'])
 
+/** Fields of a contract billed by the month; freight is priced per job. */
+const CONTRACT_ONLY = new Set(['termMonths', 'ratePeriod', 'minMonthlyAmount'])
+
 /** What a quotation type offers and the words it uses. */
 export interface TypeSetup {
   id: number
@@ -58,7 +61,7 @@ function build(type: QuotationType | undefined, offered: QuotationTypeService[],
       const words = isFreight ? undefined : PLAIN_WORDS[entity]
       return words ? { ...meta, fields: meta.fields.map(f => (words[f.name] ? { ...f, label: words[f.name] } : f)) } : meta
     },
-    fields: names => (isFreight ? names : names.filter(n => !FREIGHT_ONLY.has(n))),
+    fields: names => names.filter(n => !(isFreight ? CONTRACT_ONLY : FREIGHT_ONLY).has(n)),
   }
 }
 

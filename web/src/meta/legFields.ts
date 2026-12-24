@@ -1,8 +1,12 @@
 import type { VersionPart } from '../api/endpoints'
 
 /** Fields shown for a service leg and its mode details, shared by the quote editor and the template editor. */
-export const LEG_FIELDS = ['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays',
+const LEG_FIELDS = ['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays',
   'preferredVendorId', 'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'remarks']
+
+/** Work done in one place has no route. */
+const ROUTE = new Set(['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays'])
+export const legFields = (mode?: string) => (mode === 'WAREHOUSE' || mode === 'INSURANCE' ? LEG_FIELDS.filter(f => !ROUTE.has(f)) : LEG_FIELDS)
 
 export const DETAIL: Record<string, { part: VersionPart; entity: string; fields: string[] }> = {
   AIR: { part: 'air', entity: 'legAir', fields: ['airlineId', 'routing', 'serviceLevel', 'volumetricDivisor', 'actualWeightKg', 'volumeWeightKg', 'chargeableWeightKg', 'weightBreak'] },
@@ -11,6 +15,7 @@ export const DETAIL: Record<string, { part: VersionPart; entity: string; fields:
   RAIL: { part: 'rail', entity: 'legRail', fields: ['railOperatorId', 'originTerminalId', 'destTerminalId', 'wagonType'] },
   CUSTOMS: { part: 'customs', entity: 'legCustoms', fields: ['declarationType', 'customsAuthority', 'customsLocationId', 'clearingMode', 'hsLineCount', 'inspectionExpected', 'bondRequired', 'importerOfRecord', 'customerImporterCode', 'brokerAuthRef', 'dutyPayer', 'dutyPaymentMethod', 'customsValueBasis', 'permitsRequired'] },
   COURIER: { part: 'courier', entity: 'legCourier', fields: ['productType', 'courierId', 'zoneCode', 'volumetricDivisor', 'chargeableWeightKg', 'deliveryTerms', 'dutyRiskBufferPct'] },
+  WAREHOUSE: { part: 'warehouse', entity: 'legWarehouse', fields: ['locationId', 'storageType', 'spaceType', 'areaSqm', 'palletPositions', 'skuCount', 'operatingHours', 'minMonthlyAmount', 'integrationRequired'] },
 }
 
 /** Worked out from one shipment or tied to one customer's quote, so a template does not offer them. */

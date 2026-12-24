@@ -5,7 +5,8 @@ export interface FieldMeta {
   name: string; label: string
   type: 'number' | 'int' | 'decimal' | 'bool' | 'date' | 'datetime' | 'text' | 'string'
   maxLength?: number; required?: boolean; readOnly?: boolean; options?: string[]
-  ref?: { entity: string; key: string; display: string }
+  /** `only` limits the choices to rows whose field has one of these values. */
+  ref?: { entity: string; key: string; display: string; only?: { field: string; values: string[] } }
 }
 export interface EntityMeta {
   table: string; route: string; label: string; key: string; area: string; master: boolean
