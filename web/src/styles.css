@@ -29,14 +29,15 @@ a:hover { text-decoration: underline; }
 /* Layout: left menu + screen */
 .shell { display: flex; align-items: stretch; min-height: 100vh; }
 .content { flex: 1 1 0; min-width: 0; padding: 32px 40px; max-width: 1500px; display: flex; flex-direction: column; gap: 20px; }
-.brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; }
-.brand svg, .icon { flex: none; }
+.logo { display: block; }
+.icon { flex: none; }
 
 .side {
   flex: none; width: 264px; padding: 20px 14px; background: var(--brand); color: var(--brand-ink); font-size: 15px;
   display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; overflow-y: auto;
 }
-.side-head { display: flex; align-items: center; justify-content: space-between; padding: 0 7px; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.side-logo { flex: 1; display: flex; justify-content: center; padding: 12px; border-radius: 10px; background: #fff; }
 nav.side-body { display: flex; flex-direction: column; gap: 20px; }
 .side-group { display: flex; flex-direction: column; gap: 2px; }
 .side-title { padding: 0 11px 6px; font-size: 13px; opacity: .85; }
@@ -55,12 +56,17 @@ nav.side-body { display: flex; flex-direction: column; gap: 20px; }
 @media (min-width: 761px) {
   .side.collapsed { width: 76px; }
   .side.collapsed .label { display: none; }
+  /* only the trident: the name is too small to read here */
+  .side.collapsed .side-logo { height: 42px; padding: 7px 0 0; overflow: hidden; align-items: flex-start; border-bottom: 7px solid #fff; }
+  .side.collapsed .logo { flex: none; width: 66px; height: auto; }
   .side.collapsed .side-item { justify-content: center; padding: 0; }
 }
 @media (max-width: 760px) {
   .shell { flex-direction: column; }
   .side { width: auto; height: auto; position: static; padding: 12px 14px; }
   .side:not(.open) .side-body { display: none; }
+  .side-logo { flex: none; padding: 7px 12px; }
+  .side-logo .logo { width: 82px; height: auto; }
   .side .menu-btn { display: flex; }
   .side .collapse-btn { display: none; }
   .content { flex: none; padding: 20px 16px; }

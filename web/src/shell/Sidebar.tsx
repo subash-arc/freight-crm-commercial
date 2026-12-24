@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { quotesApi, type CurrentUser } from '../api/endpoints'
 import { auth } from '../auth/auth'
 import { useCan, useTableRights } from '../meta/permissions'
-import { Brand, Icon, type IconName } from './Icon'
+import { Icon, type IconName } from './Icon'
+import { Logo } from './Logo'
 
 interface Item { to: string; label: string; icon: IconName; tag?: string }
 const COLLAPSED_KEY = 'crm.menuCollapsed'
@@ -40,7 +41,7 @@ export function Sidebar({ me }: { me?: CurrentUser }) {
   return (
     <aside className={`side ${collapsed ? 'collapsed' : ''} ${open ? 'open' : ''}`}>
       <div className="side-head">
-        <Brand />
+        <div className="side-logo"><Logo width={132} /></div>
         <button className="side-item menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" /></button>
       </div>
       <nav className="side-body" aria-label="Main">

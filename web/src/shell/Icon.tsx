@@ -18,12 +18,3 @@ const stroke = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', s
 export const Icon = ({ name }: { name: IconName }) => (
   <svg className="icon" width="22" height="22" viewBox="0 0 24 24" strokeWidth="1.7" {...stroke} aria-hidden="true"><path d={PATHS[name]} /></svg>
 )
-
-/** Placeholder mark until the company logo file is added. */
-export const Brand = () => (
-  <span className="brand">
-    <svg width="34" height="34" viewBox="0 0 34 34" strokeWidth="2.6" {...stroke} aria-hidden="true">
-      <path d="M17 30V5M7 9v6c0 5 4 8 10 8s10-3 10-8V9M13 8l4-4 4 4" /></svg>
-    <span className="label">Trident Freight</span>
-  </span>
-)
