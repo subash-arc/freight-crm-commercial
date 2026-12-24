@@ -7,7 +7,7 @@ namespace Trident.Crm.Api.Auth;
 
 /// <summary>
 /// Resolves the authenticated principal to a CRM_APP_USER row and its roles, once per request.
-/// The login is taken from the "preferred_username", "upn" or name claim, so Entra ID / AD tokens work unchanged.
+/// The login is taken from the "preferred_username" (Entra v2 token), "upn" or "unique_name" (v1 token) or name claim (test users).
 /// </summary>
 public sealed class CurrentUserAccessor(IHttpContextAccessor http, IMasterRepository master) : ICurrentUserAccessor
 {
@@ -19,7 +19,7 @@ public sealed class CurrentUserAccessor(IHttpContextAccessor http, IMasterReposi
         var principal = http.HttpContext?.User;
         if (principal?.Identity?.IsAuthenticated != true) throw new ForbiddenException("Sign in first.");
 
-        var login = principal.FindFirstValue("preferred_username") ?? principal.FindFirstValue("upn")
+        var login = principal.FindFirstValue("preferred_username") ?? principal.FindFirstValue("upn") ?? principal.FindFirstValue("unique_name")
                     ?? principal.FindFirstValue(ClaimTypes.Name) ?? principal.Identity.Name
                     ?? throw new ForbiddenException("The token has no user name.");
         var (user, roles) = await master.GetUserByLoginAsync(login, ct);
