@@ -18,7 +18,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<QuoteService>();
         services.AddScoped<QuoteEditService>();
         services.AddScoped<QuoteTemplateService>();
+        services.AddScoped<ApproverDirectoryLoader>();
         services.AddScoped<ApprovalService>();
+        services.AddScoped<DelegationService>();
         services.AddScoped<EntityService>();
         services.AddScoped<RateService>();
         services.AddScoped<WebhookDispatchService>();

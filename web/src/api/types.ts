@@ -244,7 +244,7 @@ export interface ApprovalRule extends Audited {
   ruleName: string;
   conditionType: 'ALWAYS' | 'MARGIN_BELOW_TARGET' | 'MARGIN_BELOW_FLOOR' | 'MIN_MARGIN_AMOUNT' | 'CREDIT_LIMIT_BREACH' | 'MANUAL_BUY_RATE' | 'VALIDITY_EXCEEDED' | 'PAYMENT_TERMS_EXCEEDED';
   thresholdValue?: number | null;
-  approverType: 'LINE_MANAGER' | 'ROLE';
+  approverType: 'LINE_MANAGER' | 'ROLE' | 'DEPARTMENT';
   requiredRoleId?: number | null;
   stepNo: number;
   legalEntityId?: number | null;
@@ -507,6 +507,7 @@ export interface QuoteLeg extends Audited {
   legBuyBase?: number | null;
   legSellBase?: number | null;
   remarks?: string | null;
+  departmentId?: number | null;
 }
 
 export interface LegAir extends Audited {
@@ -711,10 +712,15 @@ export interface QuoteApproval extends Audited {
   requiredRoleId?: number | null;
   assignedToId?: number | null;
   triggerReason?: string | null;
-  decision?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED' | 'CANCELLED';
+  decision?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED' | 'FORWARDED' | 'CANCELLED';
   decidedById?: number | null;
   decidedAt?: string | null;
   decisionComment?: string | null;
+  departmentId?: number | null;
+  scopeText?: string | null;
+  scopeSellBase?: number | null;
+  scopeMarginBase?: number | null;
+  onBehalfOfId?: number | null;
 }
 
 export interface QuoteDocument extends Audited {
@@ -990,4 +996,17 @@ export interface TemplateTerm extends Audited {
   termCategory?: string | null;
   termText?: string | null;
   sortNo?: number;
+}
+
+export interface ApprovalDelegation extends Audited {
+  approvalDelegationId?: number | null;
+  legalEntityId: number;
+  fromUserId: number;
+  toUserId: number;
+  roleId: number;
+  departmentId?: number | null;
+  validFrom: string;
+  validTo?: string | null;
+  reason?: string | null;
+  isActive?: boolean;
 }

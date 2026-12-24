@@ -65,6 +65,7 @@ public static class QuotePermissions
         foreach (var c in b.Charges) HideCost(c);
         foreach (var l in b.Legs) HideCost(l);
         foreach (var o in b.Options) HideCost(o);
+        foreach (var a in b.Approvals) HideCost(a);
         HideCost(b.Version);
     }
 
@@ -82,6 +83,9 @@ public static class QuotePermissions
                 break;
             case QuoteOption o:
                 o.TotalBuyBase = o.MarginBase = o.MarginPct = null;
+                break;
+            case QuoteApproval a:
+                a.ScopeMarginBase = null;
                 break;
             case QuoteVersion v:
                 v.TotalBuyBase = v.MarginBase = v.MarginPct = null;

@@ -155,6 +155,7 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
     p_leg_buy_base IN CRM_QUOTE_LEG.LEG_BUY_BASE%TYPE,
     p_leg_sell_base IN CRM_QUOTE_LEG.LEG_SELL_BASE%TYPE,
     p_remarks IN CRM_QUOTE_LEG.REMARKS%TYPE,
+    p_department_id IN CRM_QUOTE_LEG.DEPARTMENT_ID%TYPE,
     p_user_id IN NUMBER);
   PROCEDURE GET_QUOTE_LEG(p_quote_leg_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
   PROCEDURE LIST_QUOTE_LEG(p_quote_version_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
@@ -427,6 +428,11 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
     p_decided_by_id IN CRM_QUOTE_APPROVAL.DECIDED_BY_ID%TYPE,
     p_decided_at IN CRM_QUOTE_APPROVAL.DECIDED_AT%TYPE,
     p_decision_comment IN CRM_QUOTE_APPROVAL.DECISION_COMMENT%TYPE,
+    p_department_id IN CRM_QUOTE_APPROVAL.DEPARTMENT_ID%TYPE,
+    p_scope_text IN CRM_QUOTE_APPROVAL.SCOPE_TEXT%TYPE,
+    p_scope_sell_base IN CRM_QUOTE_APPROVAL.SCOPE_SELL_BASE%TYPE,
+    p_scope_margin_base IN CRM_QUOTE_APPROVAL.SCOPE_MARGIN_BASE%TYPE,
+    p_on_behalf_of_id IN CRM_QUOTE_APPROVAL.ON_BEHALF_OF_ID%TYPE,
     p_user_id IN NUMBER);
   PROCEDURE GET_QUOTE_APPROVAL(p_quote_approval_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
   PROCEDURE LIST_QUOTE_APPROVAL(p_quote_version_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
@@ -535,9 +541,8 @@ CREATE OR REPLACE PACKAGE CRM_QUOTE_PKG AS
     p_selected_option_id      IN NUMBER,
     p_user_id                 IN NUMBER);
 
-  -- Approval inbox: pending steps this user may decide (assigned to them, or open to their role rank),
-  -- showing only the lowest pending step of each version.
-  PROCEDURE LIST_PENDING_APPROVALS(p_user_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
+  -- Every pending step of the versions waiting for approval; the API works out who may decide which.
+  PROCEDURE LIST_PENDING_APPROVALS(p_cur OUT SYS_REFCURSOR);
 
   -- Sent or countered versions whose validity has ended (picked up by the nightly expiry job).
   PROCEDURE LIST_VERSIONS_TO_EXPIRE(p_as_of IN DATE, p_cur OUT SYS_REFCURSOR);

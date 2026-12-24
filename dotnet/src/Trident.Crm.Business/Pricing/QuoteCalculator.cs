@@ -138,6 +138,16 @@ public static class QuoteCalculator
             throw new BusinessRuleException($"{line}: choose the buy currency for the buy rate.");
     }
 
+    /// <summary>Sell and margin of every leg after <see cref="Calculate"/>, over the whole term and without pass-through lines.</summary>
+    public static Dictionary<long, ActivityMargin> LegMargins(QuoteVersionBundle b)
+    {
+        var lines = b.Charges.Where(c => IsIncluded(c) && !IsPassThrough(c)).ToLookup(c => c.QuoteLegId);
+        var term = b.Version.TermMonths;
+        return b.Legs.ToDictionary(l => l.QuoteLegId!.Value, l => new ActivityMargin(l.ServiceTypeId,
+            Money.Round(lines[l.QuoteLegId!.Value].Sum(c => Times(c, term) * (c.SellAmountBase ?? 0m))),
+            Money.Round(lines[l.QuoteLegId!.Value].Sum(c => Times(c, term) * (c.MarginBase ?? 0m)))));
+    }
+
     public static bool IsPassThrough(Models.Quotes.QuoteCharge c) => c.IsPassThrough || c.ChargeCategory == "PASS_THROUGH";
     public static bool IsIncluded(Models.Quotes.QuoteCharge c) => c.ChargeStatus == "INCLUDED";
 

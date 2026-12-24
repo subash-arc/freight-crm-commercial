@@ -15,8 +15,16 @@ public partial class QuoteApproval : AuditedEntity
     public long? RequiredRoleId { get; set; }
     public long? AssignedToId { get; set; }
     [MaxLength(500)] public string? TriggerReason { get; set; }
-    [Required, MaxLength(20), AllowedValues("PENDING", "APPROVED", "REJECTED", "RETURNED", "CANCELLED")] public string Decision { get; set; } = "PENDING";
+    [Required, MaxLength(20), AllowedValues("PENDING", "APPROVED", "REJECTED", "RETURNED", "FORWARDED", "CANCELLED")] public string Decision { get; set; } = "PENDING";
     public long? DecidedById { get; set; }
     public DateTime? DecidedAt { get; set; }
     [MaxLength(1000)] public string? DecisionComment { get; set; }
+    /// <summary>Empty = the step is about the whole quotation.</summary>
+    public long? DepartmentId { get; set; }
+    /// <summary>The services the step covers, as they were when it was submitted.</summary>
+    [MaxLength(500)] public string? ScopeText { get; set; }
+    public decimal? ScopeSellBase { get; set; }
+    public decimal? ScopeMarginBase { get; set; }
+    /// <summary>The approver who delegated the step, when somebody else decides it.</summary>
+    public long? OnBehalfOfId { get; set; }
 }

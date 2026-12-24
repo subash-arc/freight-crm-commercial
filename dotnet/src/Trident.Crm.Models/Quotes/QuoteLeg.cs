@@ -32,4 +32,6 @@ public partial class QuoteLeg : AuditedEntity
     public decimal? LegBuyBase { get; set; }
     public decimal? LegSellBase { get; set; }
     [MaxLength(1000)] public string? Remarks { get; set; }
+    /// <summary>The department that approves this service; empty = the usual one for the service.</summary>
+    public long? DepartmentId { get; set; }
 }
