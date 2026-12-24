@@ -22,6 +22,7 @@ export default function QuotePage() {
   if (q.error) return <ErrorBox error={q.error} />
   if (!q.data) return <p className="muted">Loading…</p>
   const h = q.data.header
+  const rights = q.data.rights
   const setup = types.of(h.quotationTypeId)
   // after a revision the header points at the new version: follow it
   const current = h.currentVersionId
@@ -34,7 +35,7 @@ export default function QuotePage() {
           <div className="muted">{parties.get(h.customerId)} · {setup.name} · {h.quoteType?.toLowerCase()}{setup.isFreight && <> · {h.direction?.toLowerCase()}</>} · {setup.scopeNames(h.serviceScope)}
             {h.customerRef && <> · ref {h.customerRef}</>}</div></div>
         <div className="row gap">
-          {h.headerStatus === 'WON' &&
+          {h.headerStatus === 'WON' && rights.handover &&
             <button className="btn primary" onClick={() => { const r = prompt('Operations job reference (optional)') ?? ''; handover.mutate(r) }}>Hand over to Operations</button>}
         </div>
       </div>
@@ -47,7 +48,7 @@ export default function QuotePage() {
           </button>
         ))}
       </div>
-      {shown && <VersionEditor key={shown} versionId={shown} quotationTypeId={h.quotationTypeId} onChanged={changed} />}
+      {shown && <VersionEditor key={shown} versionId={shown} quotationTypeId={h.quotationTypeId} rights={rights} onChanged={changed} />}
       <Section title="History">
         <table className="grid"><thead><tr><th>When</th><th>Level</th><th>From</th><th>To</th><th>Remarks</th></tr></thead>
           <tbody>{[...q.data.history].reverse().map(x => (

@@ -185,8 +185,7 @@ INSERT INTO CRM_FX_RATE (FROM_CURRENCY_ID, TO_CURRENCY_ID, RATE_DATE, RATE, RATE
 INSERT INTO CRM_FX_RATE (FROM_CURRENCY_ID, TO_CURRENCY_ID, RATE_DATE, RATE, RATE_SOURCE, BUFFER_PCT, CREATED_BY_ID) VALUES ((SELECT CURRENCY_ID FROM CRM_CURRENCY WHERE CURRENCY_CODE = 'GBP'), (SELECT CURRENCY_ID FROM CRM_CURRENCY WHERE CURRENCY_CODE = 'SAR'), TRUNC(SYSDATE), 4.7, 'MANUAL', 1.5, 0);
 
 PROMPT roles
-INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, CREATED_BY_ID) VALUES ('CLERK', 'Clerk', 1, 0, 1, 0);
-INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, CREATED_BY_ID) VALUES ('SUPERVISOR', 'Supervisor', 2, 1, 1, 0);
+INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, CREATED_BY_ID) VALUES ('EXECUTIVE', 'Executive', 1, 0, 1, 0);
 INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, CREATED_BY_ID) VALUES ('MANAGER', 'Manager', 3, 1, 1, 0);
 INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, CREATED_BY_ID) VALUES ('HOD', 'Head of Department', 4, 1, 1, 0);
 INSERT INTO CRM_ROLE (ROLE_CODE, ROLE_NAME, RANK_NO, CAN_APPROVE, CAN_SEE_BUY_RATES, CREATED_BY_ID) VALUES ('GM', 'General Manager', 5, 1, 1, 0);
@@ -237,14 +236,14 @@ PROMPT sample users (replace with your directory users)
 INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, CREATED_BY_ID) VALUES ('admin', 'System Administrator', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), 0);
 INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, BRANCH_ID, CREATED_BY_ID) VALUES ('gm.dxb', 'GM Dubai', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), (SELECT BRANCH_ID FROM CRM_BRANCH WHERE BRANCH_CODE = 'DXB'), 0);
 INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, CREATED_BY_ID) VALUES ('hod.dxb', 'HOD Sales Dubai', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), (SELECT BRANCH_ID FROM CRM_BRANCH WHERE BRANCH_CODE = 'DXB'), (SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'gm.dxb'), 0);
-INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, CREATED_BY_ID) VALUES ('sup.dxb', 'Pricing Supervisor Dubai', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), (SELECT BRANCH_ID FROM CRM_BRANCH WHERE BRANCH_CODE = 'DXB'), (SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'hod.dxb'), 0);
-INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, CREATED_BY_ID) VALUES ('clerk.dxb', 'Pricing Clerk Dubai', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), (SELECT BRANCH_ID FROM CRM_BRANCH WHERE BRANCH_CODE = 'DXB'), (SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'sup.dxb'), 0);
+INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, CREATED_BY_ID) VALUES ('sup.dxb', 'Pricing Manager Dubai', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), (SELECT BRANCH_ID FROM CRM_BRANCH WHERE BRANCH_CODE = 'DXB'), (SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'hod.dxb'), 0);
+INSERT INTO CRM_APP_USER (LOGIN_NAME, FULL_NAME, LEGAL_ENTITY_ID, BRANCH_ID, LINE_MANAGER_ID, CREATED_BY_ID) VALUES ('clerk.dxb', 'Pricing Executive Dubai', (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), (SELECT BRANCH_ID FROM CRM_BRANCH WHERE BRANCH_CODE = 'DXB'), (SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'sup.dxb'), 0);
 INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'admin'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'ADMIN'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
 INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'admin'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'GM'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
 INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'gm.dxb'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'GM'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
 INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'hod.dxb'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'HOD'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
-INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'sup.dxb'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'SUPERVISOR'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
-INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'clerk.dxb'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'CLERK'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
+INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'sup.dxb'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'MANAGER'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
+INSERT INTO CRM_USER_ROLE (APP_USER_ID, ROLE_ID, LEGAL_ENTITY_ID, VALID_FROM, CREATED_BY_ID) VALUES ((SELECT APP_USER_ID FROM CRM_APP_USER WHERE LOGIN_NAME = 'clerk.dxb'), (SELECT ROLE_ID FROM CRM_ROLE WHERE ROLE_CODE = 'EXECUTIVE'), (SELECT LEGAL_ENTITY_ID FROM CRM_LEGAL_ENTITY WHERE ENTITY_CODE = 'UAE'), DATE '2026-01-01', 0);
 
 PROMPT sample parties
 INSERT INTO CRM_PARTY (PARTY_CODE, PARTY_NAME, IS_CUSTOMER, IS_VENDOR, IS_CARRIER, IS_AGENT, CUSTOMER_SEGMENT, COUNTRY_ID, CREDIT_TERMS_DAYS, CREDIT_LIMIT, CREDIT_CURRENCY_ID, DEFAULT_CURRENCY_ID, CREATED_BY_ID) VALUES ('C-0001', 'Sample Trading LLC', 1, 0, 0, 0, 'DIRECT', (SELECT COUNTRY_ID FROM CRM_COUNTRY WHERE COUNTRY_CODE = 'AE'), 30, 100000, (SELECT CURRENCY_ID FROM CRM_CURRENCY WHERE CURRENCY_CODE = 'AED'), (SELECT CURRENCY_ID FROM CRM_CURRENCY WHERE CURRENCY_CODE = 'AED'), 0);
@@ -253,6 +252,121 @@ INSERT INTO CRM_PARTY (PARTY_CODE, PARTY_NAME, IS_CUSTOMER, IS_VENDOR, IS_CARRIE
 INSERT INTO CRM_PARTY (PARTY_CODE, PARTY_NAME, IS_CUSTOMER, IS_VENDOR, IS_CARRIER, IS_AGENT, CUSTOMER_SEGMENT, COUNTRY_ID, CREDIT_TERMS_DAYS, CREDIT_LIMIT, CREDIT_CURRENCY_ID, DEFAULT_CURRENCY_ID, CREATED_BY_ID) VALUES ('V-0002', 'Sample Airline Cargo', 0, 1, 1, 0, NULL, (SELECT COUNTRY_ID FROM CRM_COUNTRY WHERE COUNTRY_CODE = 'AE'), NULL, NULL, NULL, (SELECT CURRENCY_ID FROM CRM_CURRENCY WHERE CURRENCY_CODE = 'AED'), 0);
 INSERT INTO CRM_PARTY (PARTY_CODE, PARTY_NAME, IS_CUSTOMER, IS_VENDOR, IS_CARRIER, IS_AGENT, CUSTOMER_SEGMENT, COUNTRY_ID, CREDIT_TERMS_DAYS, CREDIT_LIMIT, CREDIT_CURRENCY_ID, DEFAULT_CURRENCY_ID, CREATED_BY_ID) VALUES ('V-0003', 'Sample Transport LLC', 0, 1, 0, 0, NULL, (SELECT COUNTRY_ID FROM CRM_COUNTRY WHERE COUNTRY_CODE = 'AE'), NULL, NULL, NULL, (SELECT CURRENCY_ID FROM CRM_CURRENCY WHERE CURRENCY_CODE = 'AED'), 0);
 INSERT INTO CRM_CONTACT (PARTY_ID, CONTACT_NAME, EMAIL, IS_PRIMARY, CREATED_BY_ID) VALUES ((SELECT PARTY_ID FROM CRM_PARTY WHERE PARTY_CODE = 'C-0001'), 'Logistics Manager', 'logistics@example.com', 1, 0);
+
+PROMPT functions a role can be given, and the starting permissions per role
+-- Only adds what is missing, so running it again keeps the ticks changed on the screen.
+-- The administrator role needs no rows: it may do everything except approve quotations.
+DECLARE
+  PROCEDURE add_function(p_sort NUMBER, p_code VARCHAR2, p_name VARCHAR2, p_group VARCHAR2, p_text VARCHAR2,
+                         p_view NUMBER, p_create NUMBER, p_edit NUMBER, p_approve NUMBER) IS
+  BEGIN
+    INSERT INTO CRM_APP_FUNCTION (FUNCTION_CODE, FUNCTION_NAME, FUNCTION_GROUP, DESCRIPTION, HAS_VIEW, HAS_CREATE, HAS_EDIT, HAS_APPROVE, SORT_NO, CREATED_BY_ID)
+    SELECT p_code, p_name, p_group, p_text, p_view, p_create, p_edit, p_approve, p_sort, 0 FROM dual
+     WHERE NOT EXISTS (SELECT 1 FROM CRM_APP_FUNCTION WHERE FUNCTION_CODE = p_code);
+  END;
+  PROCEDURE allow(p_role VARCHAR2, p_function VARCHAR2, p_view NUMBER, p_create NUMBER, p_edit NUMBER, p_approve NUMBER) IS
+  BEGIN
+    INSERT INTO CRM_ROLE_PERMISSION (ROLE_ID, APP_FUNCTION_ID, CAN_VIEW, CAN_CREATE, CAN_EDIT, CAN_APPROVE, CREATED_BY_ID)
+    SELECT r.ROLE_ID, f.APP_FUNCTION_ID, p_view, p_create, p_edit, p_approve, 0
+      FROM CRM_ROLE r CROSS JOIN CRM_APP_FUNCTION f
+     WHERE r.ROLE_CODE = p_role AND f.FUNCTION_CODE = p_function
+       AND NOT EXISTS (SELECT 1 FROM CRM_ROLE_PERMISSION p WHERE p.ROLE_ID = r.ROLE_ID AND p.APP_FUNCTION_ID = f.APP_FUNCTION_ID);
+  END;
+BEGIN
+  --                                                                                 view, create, edit, approve
+  add_function(10, 'QUOTE', 'Quotations', 'Quotations', 'Own quotations and those of people who report to the user. Edit covers services, cargo, selling prices, terms, submitting and revising.', 1, 1, 1, 0);
+  add_function(20, 'QUOTE_ALL', 'Quotations of other people', 'Quotations', 'Extends the line above to every quotation of the company.', 1, 0, 1, 0);
+  add_function(30, 'QUOTE_COST', 'Buy rates and margin on quotations', 'Quotations', 'Without View, buy rates and margin are hidden.', 1, 0, 1, 0);
+  add_function(40, 'QUOTE_APPROVAL', 'Approve quotations', 'Quotations', 'Open, approve, return or reject as line manager or by role level. Nobody can approve their own quotation.', 0, 0, 0, 1);
+  add_function(50, 'QUOTE_SEND', 'Send to the customer', 'Quotations', 'Mark an approved version as sent.', 0, 0, 1, 0);
+  add_function(60, 'QUOTE_ANSWER', 'Record the customer''s answer', 'Quotations', 'Accepted, countered or declined.', 0, 0, 1, 0);
+  add_function(70, 'QUOTE_CLOSE', 'Mark as lost or cancel', 'Quotations', NULL, 0, 0, 1, 0);
+  add_function(80, 'QUOTE_HANDOVER', 'Hand over to Operations', 'Quotations', 'For a quotation the customer has accepted.', 0, 0, 1, 0);
+  add_function(90, 'TEMPLATE', 'Own quotation templates', 'Templates', 'View includes the standard templates.', 1, 1, 1, 0);
+  add_function(100, 'TEMPLATE_STANDARD', 'Standard templates', 'Templates', 'Create and change standard templates, and see and change the templates of other people.', 0, 0, 1, 0);
+  add_function(110, 'SUPPLIER_RATE', 'Supplier rate uploads', 'Suppliers', 'Create uploads a rate sheet. Approve publishes it into a supplier contract.', 1, 1, 0, 1);
+  add_function(120, 'CONTRACT', 'Contracts and contract rates', 'Suppliers', 'Supplier and customer contracts, vendor rate requests and upload column mappings.', 1, 1, 1, 0);
+  add_function(130, 'PARTY', 'Customers, suppliers and contacts', 'Customers', 'Everyone can look them up; this controls who adds and changes them.', 0, 1, 1, 0);
+  add_function(140, 'LEAD', 'Sales leads', 'Customers', 'Leads, opportunities and sales activities.', 1, 1, 1, 0);
+  add_function(150, 'MARGIN_RULE', 'Margin targets and approval rules', 'Setup', 'Decides which quotations need whose approval.', 0, 1, 1, 0);
+  add_function(160, 'MASTER_DATA', 'Master data', 'Setup', 'Charge codes, services, locations, currencies, tax, terms and quotation types.', 0, 1, 1, 0);
+
+  allow('EXECUTIVE', 'QUOTE', 1, 1, 1, 0);
+  allow('EXECUTIVE', 'QUOTE_COST', 1, 0, 1, 0);
+  allow('EXECUTIVE', 'QUOTE_SEND', 0, 0, 1, 0);
+  allow('EXECUTIVE', 'QUOTE_ANSWER', 0, 0, 1, 0);
+  allow('EXECUTIVE', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('EXECUTIVE', 'QUOTE_HANDOVER', 0, 0, 1, 0);
+  allow('EXECUTIVE', 'TEMPLATE', 1, 1, 1, 0);
+  allow('EXECUTIVE', 'SUPPLIER_RATE', 1, 1, 0, 0);
+  allow('EXECUTIVE', 'CONTRACT', 1, 0, 0, 0);
+  allow('EXECUTIVE', 'PARTY', 0, 1, 1, 0);
+  allow('EXECUTIVE', 'LEAD', 1, 1, 1, 0);
+
+  allow('MANAGER', 'QUOTE', 1, 1, 1, 0);
+  allow('MANAGER', 'QUOTE_ALL', 1, 0, 1, 0);
+  allow('MANAGER', 'QUOTE_COST', 1, 0, 1, 0);
+  allow('MANAGER', 'QUOTE_APPROVAL', 0, 0, 0, 1);
+  allow('MANAGER', 'QUOTE_SEND', 0, 0, 1, 0);
+  allow('MANAGER', 'QUOTE_ANSWER', 0, 0, 1, 0);
+  allow('MANAGER', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('MANAGER', 'QUOTE_HANDOVER', 0, 0, 1, 0);
+  allow('MANAGER', 'TEMPLATE', 1, 1, 1, 0);
+  allow('MANAGER', 'TEMPLATE_STANDARD', 0, 0, 1, 0);
+  allow('MANAGER', 'SUPPLIER_RATE', 1, 1, 0, 1);
+  allow('MANAGER', 'CONTRACT', 1, 1, 1, 0);
+  allow('MANAGER', 'PARTY', 0, 1, 1, 0);
+  allow('MANAGER', 'LEAD', 1, 1, 1, 0);
+
+  allow('HOD', 'QUOTE', 1, 1, 1, 0);
+  allow('HOD', 'QUOTE_ALL', 1, 0, 1, 0);
+  allow('HOD', 'QUOTE_COST', 1, 0, 1, 0);
+  allow('HOD', 'QUOTE_APPROVAL', 0, 0, 0, 1);
+  allow('HOD', 'QUOTE_SEND', 0, 0, 1, 0);
+  allow('HOD', 'QUOTE_ANSWER', 0, 0, 1, 0);
+  allow('HOD', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('HOD', 'QUOTE_HANDOVER', 0, 0, 1, 0);
+  allow('HOD', 'TEMPLATE', 1, 1, 1, 0);
+  allow('HOD', 'TEMPLATE_STANDARD', 0, 0, 1, 0);
+  allow('HOD', 'SUPPLIER_RATE', 1, 1, 0, 1);
+  allow('HOD', 'CONTRACT', 1, 1, 1, 0);
+  allow('HOD', 'PARTY', 0, 1, 1, 0);
+  allow('HOD', 'LEAD', 1, 1, 1, 0);
+
+  allow('GM', 'QUOTE', 1, 1, 1, 0);
+  allow('GM', 'QUOTE_ALL', 1, 0, 1, 0);
+  allow('GM', 'QUOTE_COST', 1, 0, 1, 0);
+  allow('GM', 'QUOTE_APPROVAL', 0, 0, 0, 1);
+  allow('GM', 'QUOTE_SEND', 0, 0, 1, 0);
+  allow('GM', 'QUOTE_ANSWER', 0, 0, 1, 0);
+  allow('GM', 'QUOTE_CLOSE', 0, 0, 1, 0);
+  allow('GM', 'QUOTE_HANDOVER', 0, 0, 1, 0);
+  allow('GM', 'TEMPLATE', 1, 1, 1, 0);
+  allow('GM', 'TEMPLATE_STANDARD', 0, 0, 1, 0);
+  allow('GM', 'SUPPLIER_RATE', 1, 1, 0, 1);
+  allow('GM', 'CONTRACT', 1, 1, 1, 0);
+  allow('GM', 'PARTY', 0, 1, 1, 0);
+  allow('GM', 'LEAD', 1, 1, 1, 0);
+
+  allow('FINANCE', 'QUOTE', 1, 0, 0, 0);
+  allow('FINANCE', 'QUOTE_ALL', 1, 0, 0, 0);
+  allow('FINANCE', 'QUOTE_COST', 1, 0, 0, 0);
+  allow('FINANCE', 'TEMPLATE', 1, 0, 0, 0);
+  allow('FINANCE', 'SUPPLIER_RATE', 1, 0, 0, 0);
+  allow('FINANCE', 'CONTRACT', 1, 0, 0, 0);
+
+  allow('OPS', 'QUOTE', 1, 0, 0, 0);
+  allow('OPS', 'QUOTE_ALL', 1, 0, 0, 0);
+
+  -- the two settings on the role itself follow the table from now on
+  UPDATE CRM_ROLE r
+     SET CAN_APPROVE = NVL((SELECT p.CAN_APPROVE FROM CRM_ROLE_PERMISSION p JOIN CRM_APP_FUNCTION f ON f.APP_FUNCTION_ID = p.APP_FUNCTION_ID
+                             WHERE p.ROLE_ID = r.ROLE_ID AND f.FUNCTION_CODE = 'QUOTE_APPROVAL'), 0),
+         CAN_SEE_BUY_RATES = NVL((SELECT p.CAN_VIEW FROM CRM_ROLE_PERMISSION p JOIN CRM_APP_FUNCTION f ON f.APP_FUNCTION_ID = p.APP_FUNCTION_ID
+                                   WHERE p.ROLE_ID = r.ROLE_ID AND f.FUNCTION_CODE = 'QUOTE_COST'), 0)
+   WHERE r.ROLE_CODE <> 'ADMIN';
+END;
+/
 
 PROMPT quotation types (what is offered on each type and the name it is shown under)
 DECLARE

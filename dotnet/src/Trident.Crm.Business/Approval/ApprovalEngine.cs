@@ -24,6 +24,7 @@ public sealed class ApprovalContext
     public decimal? CreditLimitBase { get; init; }
     public decimal OutstandingBase { get; init; }
     public bool HasManualBuyRate { get; init; }
+    /// <summary>The line manager, or the next person up who may approve.</summary>
     public long? CreatorLineManagerId { get; init; }
     public DateTime AsOf { get; init; } = DateTime.Today;
 }
@@ -57,7 +58,7 @@ public sealed class ApprovalEngine
             if (rule.ApproverType == "LINE_MANAGER")
             {
                 assignee = ctx.CreatorLineManagerId
-                    ?? throw new Common.BusinessRuleException("The quote creator has no line manager set up, so the quote cannot be routed for approval.");
+                    ?? throw new Common.BusinessRuleException("Nobody above you can approve this quote. Ask your administrator to set your line manager, and to check that someone in that line has a role that approves quotations.");
             }
             steps.Add(new ApprovalStep(rule.ApprovalRuleId, rule.StepNo, rule.RequiredRoleId, assignee, reason));
         }

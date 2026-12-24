@@ -9,14 +9,15 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 
 | Order | File | What it does |
 |---|---|---|
-| 1 | `CRM_01_install.sql` | Pre-checks, then 68 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (68 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
+| 1 | `CRM_01_install.sql` | Pre-checks, then 70 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (70 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
 | 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, eight standard quotation templates. Also sample users and parties for testing. |
 | Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_04_upgrade_quote_templates.sql` | Only for a database installed before quotation templates: adds five tables and `CRM_TEMPLATE_PKG`, then the six standard templates. Run it after `CRM_03`; it stops before changing anything if 03 is missing. Touches no existing data. Safe to run again. |
 | Upgrade | `CRM_05_upgrade_quotation_types.sql` | Only for a database installed before quotation types: adds three tables, the quotation type on quotes, templates, margin policies and terms, six units and the code HDL, then replaces three packages. Existing quotes become Freight and customs. Run it after `CRM_04`; it stops before changing anything if 04 is missing. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_06_upgrade_warehousing.sql` | Only for a database installed before warehousing quotations: adds `CRM_LEG_WAREHOUSE`, the contract term and the rate period, the type Warehousing (3PL) with its terms and one template, then replaces three packages. Run it after `CRM_05`; it stops before changing anything if 05 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
+| Upgrade | `CRM_07_upgrade_role_permissions.sql` | Only for a database installed before role permissions: adds `CRM_APP_FUNCTION` and `CRM_ROLE_PERMISSION` with starting permissions, renames the role Clerk to Executive, retires Supervisor (its users become Executive) and replaces `CRM_SECURITY_PKG`. Needs `CRM_05`; `CRM_06` may run before or after it. No quote or price changes. Safe to run again: permissions changed on the screen are kept. |
 | Upgrade | `CRM_08_upgrade_ecommerce.sql` | Only for a database installed before e-commerce quotations: adds four delivery columns to `CRM_LEG_COURIER`, the type Local e-commerce with its terms and one template, then replaces `CRM_QUOTE_PKG`. Run it after `CRM_06`; it stops before changing anything if 06 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
-| Undo | `CRM_99_rollback.sql` | Drops only the 68 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
+| Undo | `CRM_99_rollback.sql` | Drops only the 70 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
 The pre-checks stop the install before anything changes when the database is older than 12c, the schema lacks
@@ -33,12 +34,13 @@ python db/tools/build_install.py
 
 | Source file | Contents |
 |---|---|
-| `01_tables.sql` | 68 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
+| `01_tables.sql` | 70 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_08`). `CRM_03` to `CRM_06` are kept as released and no longer generated; they stop on a database that is already past them |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_08`). `CRM_03` to `CRM_06` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
+| `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
 | `seed/quotation_types.sql` | Quotation types with their services, charge names and terms |
 | `seed/quote_templates.sql` | Six standard quotation templates, without prices |
 | `seed/warehousing_template.sql` | The standard template of a 12-month warehousing contract, without prices |
@@ -52,7 +54,7 @@ an existing table needs its own ALTER script rather than a re-run of the install
 | Area | Package | Tables |
 |---|---|---|
 | Master data | `CRM_MASTER_PKG` | COUNTRY, CURRENCY, LEGAL_ENTITY, ENTITY_CURRENCY, BRANCH, LOCATION, SERVICE_TYPE (activity), EQUIPMENT_TYPE, PACKAGE_TYPE, INCOTERM, TAX_CODE, TAX_RULE, CHARGE_CODE, QUOTATION_TYPE, QUOTATION_TYPE_SERVICE, QUOTATION_TYPE_CHARGE, HS_CODE, FX_RATE, TERM_TEMPLATE, MARGIN_POLICY, ROLE, APPROVAL_RULE, DOC_SEQUENCE |
-| Security | `CRM_SECURITY_PKG` | APP_USER, USER_ROLE |
+| Security | `CRM_SECURITY_PKG` | APP_USER, USER_ROLE, APP_FUNCTION, ROLE_PERMISSION |
 | Parties and CRM hooks | `CRM_PARTY_PKG` | PARTY, CONTACT, LEAD, OPPORTUNITY, ACTIVITY (CRM tables are thin stubs so the foreign keys exist now) |
 | Quotes | `CRM_QUOTE_PKG` | QUOTE_HEADER, QUOTE_VERSION, QUOTE_OPTION, QUOTE_CARGO_LINE, QUOTE_LEG, LEG_AIR, LEG_OCEAN, LEG_ROAD, LEG_RAIL, LEG_CUSTOMS, LEG_CUSTOMS_LINE, LEG_COURIER, LEG_WAREHOUSE, LEG_EQUIPMENT, QUOTE_CHARGE, QUOTE_TERM, FX_SNAPSHOT, FX_SNAPSHOT_RATE, QUOTE_STATUS_HISTORY, QUOTE_APPROVAL, QUOTE_DOCUMENT, QUOTE_ACCEPTANCE |
 | Quotation templates | `CRM_TEMPLATE_PKG` | QUOTE_TEMPLATE, TEMPLATE_LEG, TEMPLATE_EQUIPMENT, TEMPLATE_CHARGE, TEMPLATE_TERM |
@@ -101,6 +103,16 @@ When the unit is left empty, the quotation type's unit for the code applies, the
 - `QUOTATION_TYPE_ID` on `MARGIN_POLICY` and `TERM_TEMPLATE` is optional; empty applies to every type, and a policy for the type wins over a general one.
 - The type is fixed once the quote is created.
 
+## Roles and permissions
+
+`CRM_ROLE_PERMISSION` says, per role and function, whether the role may view, create, edit and approve. No row means nothing is allowed. Administrators change it under Master data > What each role can do.
+
+- A role counts only in the legal entity it is given for (`USER_ROLE.LEGAL_ENTITY_ID`). Several roles add up.
+- `QUOTE` covers a user's own quotations and those of everyone below them in the line of authority (`APP_USER.LINE_MANAGER_ID`); `QUOTE_ALL` extends it to the whole entity.
+- `ADMIN` has no rows: it may do everything except approve quotations. Users, roles, permissions and webhooks are for administrators only.
+- `CAN_APPROVE` and `CAN_SEE_BUY_RATES` on `CRM_ROLE` follow `QUOTE_APPROVAL` and `QUOTE_COST`; do not set them by hand.
+- A new role (for example Finance Manager or CFO) is data: add it, then tick its permissions. A new function needs a row in `seed/role_permissions.sql` and a check in the API.
+
 ## Contracts billed by the month
 
 A quote with `TERM_MONTHS` (on the version, and on a template) is a contract; without it the quote is a single job. Freight has neither a term nor rate periods; the API clears them.
@@ -125,7 +137,7 @@ A quote with `TERM_MONTHS` (on the version, and on a template) is a contract; wi
 
 A template pre-fills a new quote. The quote gets its own copy, so changing or archiving a template never changes a quote.
 
-- `TEMPLATE_SCOPE`: `STANDARD` (no owner; supervisors and above maintain it) or `CUSTOM` (belongs to `OWNER_USER_ID`). An empty `LEGAL_ENTITY_ID` means every entity.
+- `TEMPLATE_SCOPE`: `STANDARD` (no owner; roles with the Standard templates permission maintain it) or `CUSTOM` (belongs to `OWNER_USER_ID`). An empty `LEGAL_ENTITY_ID` means every entity.
 - Everything except the name is optional. Direction, incoterm, currency and customer may stay empty and any mix of services is allowed, including none that is freight.
 - `TEMPLATE_LEG.DETAIL_JSON` holds the mode details (port, carrier, free days, customs mode and so on) under the API's field names, so a new column on a `LEG_` table needs no template column.
 - `TEMPLATE_TERM.TERM_TEXT` empty means the current wording of the linked library term.

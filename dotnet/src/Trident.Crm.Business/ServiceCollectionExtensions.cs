@@ -13,6 +13,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FxService>();
         services.AddSingleton<ApprovalEngine>();
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();
+        services.AddScoped<QuoteAccess>();
+        services.AddScoped<PermissionService>();
         services.AddScoped<QuoteService>();
         services.AddScoped<QuoteEditService>();
         services.AddScoped<QuoteTemplateService>();

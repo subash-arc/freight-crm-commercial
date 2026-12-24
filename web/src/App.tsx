@@ -15,6 +15,7 @@ import RatesPage from './pages/RatesPage'
 import LeadsPage from './pages/LeadsPage'
 import MasterDataPage from './pages/MasterDataPage'
 import EntityPage from './pages/EntityPage'
+import PermissionsPage from './pages/PermissionsPage'
 
 export default function App() {
   if (!auth.signedIn) rememberPage()
@@ -46,6 +47,7 @@ function Workspace() {
           <Route path="/contracts" element={<EntityPage key="buy" route="contract" title="Supplier contracts" only={{ contractSide: 'BUY' }} />} />
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/data" element={<MasterDataPage />} />
+          <Route path="/data/permissions" element={<PermissionsPage />} />
           <Route path="/data/:route" element={<MasterTable />} />
           <Route path="*" element={<p>This page does not exist.</p>} />
         </Routes>

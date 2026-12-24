@@ -3,30 +3,35 @@ import { NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { quotesApi, type CurrentUser } from '../api/endpoints'
 import { auth } from '../auth/auth'
+import { useCan, useTableRights } from '../meta/permissions'
 import { Brand, Icon, type IconName } from './Icon'
 
 interface Item { to: string; label: string; icon: IconName; tag?: string }
 const COLLAPSED_KEY = 'crm.menuCollapsed'
 
-/** Left menu. Supplier screens show buy rates, so they are left out for roles that may not see those. */
+/** Left menu, without the screens the user's roles do not open. */
 export function Sidebar({ me }: { me?: CurrentUser }) {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: quotesApi.inbox, refetchInterval: 60_000 })
   const [collapsed, setCollapsed] = useState(localStorage.getItem(COLLAPSED_KEY) === '1')
   const [open, setOpen] = useState(false) // phone only
 
-  const groups: { title: string; items: Item[] }[] = [
-    ...(me?.canSeeBuyRates === false ? [] : [{ title: 'Suppliers', items: [
-      { to: '/rates', label: 'Supplier data upload', icon: 'upload' },
-      { to: '/contracts', label: 'Supplier contracts', icon: 'contract' },
-    ] satisfies Item[] }]),
-    { title: 'Customer quotation', items: [
-      { to: '/quotes', label: 'Quotations', icon: 'quote' },
-      { to: '/templates', label: 'Quotation templates', icon: 'template' },
-      { to: '/approvals', label: 'Approvals', icon: 'approval', tag: inbox.data?.length ? String(inbox.data.length) : undefined },
+  const can = useCan()
+  const tables = useTableRights()
+
+  const all: { title: string; items: (Item & { show: boolean })[] }[] = [
+    { title: 'Suppliers', items: [
+      { to: '/rates', label: 'Supplier data upload', icon: 'upload', show: can('SUPPLIER_RATE', 'view') },
+      { to: '/contracts', label: 'Supplier contracts', icon: 'contract', show: can('CONTRACT', 'view') },
     ] },
-    { title: 'Sales', items: [{ to: '/leads', label: 'Sales leads', icon: 'lead', tag: 'Later' }] },
-    { title: 'Setup', items: [{ to: '/data', label: 'Master data', icon: 'data' }] },
+    { title: 'Customer quotation', items: [
+      { to: '/quotes', label: 'Quotations', icon: 'quote', show: can('QUOTE', 'view') },
+      { to: '/templates', label: 'Quotation templates', icon: 'template', show: can('TEMPLATE', 'view') },
+      { to: '/approvals', label: 'Approvals', icon: 'approval', tag: inbox.data?.length ? String(inbox.data.length) : undefined, show: can('QUOTE_APPROVAL', 'approve') },
+    ] },
+    { title: 'Sales', items: [{ to: '/leads', label: 'Sales leads', icon: 'lead', tag: 'Later', show: can('LEAD', 'view') }] },
+    { title: 'Setup', items: [{ to: '/data', label: 'Master data', icon: 'data', show: tables.any }] },
   ]
+  const groups = all.map(g => ({ ...g, items: g.items.filter(i => i.show) })).filter(g => g.items.length > 0)
   const toggle = () => {
     localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1')
     setCollapsed(!collapsed)

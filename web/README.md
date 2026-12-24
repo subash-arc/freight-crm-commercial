@@ -16,7 +16,7 @@ Start the API first (see `../dotnet/README.md`).
 `/login` is the only page that opens without a sign-in. There are two ways in:
 
 - **Microsoft work account** (Entra ID). Set `VITE_ENTRA_TENANT_ID` and `VITE_ENTRA_CLIENT_ID` (see `.env.example`), then rebuild.
-- **Test user**, only under `npm run dev`. Pick clerk, supervisor, HOD, GM or admin; the app sends the `X-Dev-User` header, so you can
+- **Test user**, only under `npm run dev`. Pick executive (`clerk.dxb`), manager (`sup.dxb`), HOD, GM or admin; the app sends the `X-Dev-User` header, so you can
   walk a quote through approval. A production build never offers this.
 
 Entra ID app registration, done once by IT:
@@ -32,8 +32,9 @@ The web server must return `index.html` for unknown paths such as `/login`.
 
 ## Screens
 
-Left menu: Suppliers (rate sheet upload, buy contracts; hidden for roles that may not see buy rates), Customer quotation (quotations,
-templates, approvals), Sales (leads, a placeholder for a later phase) and Setup (master data, a generic editor for every master table).
+Left menu: Suppliers (rate sheet upload, buy contracts), Customer quotation (quotations,
+templates, approvals), Sales (leads, a placeholder for a later phase) and Setup (master data, a generic editor for every master table, and the table of what each role can do, for administrators).
+The menu and the buttons leave out what the user's roles do not allow (`src/meta/permissions.ts`); the API has the final say.
 
 The brand blue is `--brand` in `src/styles.css` (Pantone 19-4052 Classic Blue); the login picture takes its colours from it.
 

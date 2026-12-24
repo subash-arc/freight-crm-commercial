@@ -7,11 +7,13 @@ import { useLookupMap } from '../components/hooks'
 import { ErrorBox, Section, fmt } from '../components/ui'
 import { label } from '../meta/meta'
 import { useQuotationTypes } from '../meta/quotationTypes'
+import { useCan } from '../meta/permissions'
 import { canEdit } from '../meta/templates'
 
 export default function TemplatesPage() {
   const nav = useNavigate()
   const qc = useQueryClient()
+  const can = useCan()
   const [archived, setArchived] = useState(false)
   const me = useQuery({ queryKey: ['me'], queryFn: quotesApi.me })
   const list = useQuery({ queryKey: ['templates', archived], queryFn: () => templatesApi.list(archived) })
@@ -34,7 +36,7 @@ export default function TemplatesPage() {
         <h2>Quotation templates</h2>
         <div className="row gap">
           <label className="inline"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> show archived</label>
-          <Link className="btn primary" to="/templates/new">New template</Link>
+          {can('TEMPLATE', 'create') && <Link className="btn primary" to="/templates/new">New template</Link>}
         </div>
       </div>
       <ErrorBox error={list.error ?? copy.error ?? setActive.error} />
@@ -47,6 +49,7 @@ export default function TemplatesPage() {
 function TemplateTable({ rows, empty, editable, onCopy, onToggle }: {
   rows: QuoteTemplate[]; empty: string; editable: (t: QuoteTemplate) => boolean; onCopy: (t: QuoteTemplate) => void; onToggle: (t: QuoteTemplate) => void
 }) {
+  const can = useCan()
   const types = useQuotationTypes()
   const parties = useLookupMap('party')
   const entities = useLookupMap('legalEntity')
@@ -63,8 +66,8 @@ function TemplateTable({ rows, empty, editable, onCopy, onToggle }: {
           <td>{t.customerId ? parties.get(t.customerId) : 'Any'}</td><td>{t.legalEntityId ? entities.get(t.legalEntityId) : 'All'}</td>
           <td>{fmt.date(t.updatedAt ?? t.createdAt)}</td>
           <td className="actions"><span className="row gap push">
-            {t.isActive && <Link className="btn small primary" to={`/quotes/new?template=${t.quoteTemplateId}`}>Use</Link>}
-            <button className="btn small" onClick={() => onCopy(t)}>Copy</button>
+            {t.isActive && can('QUOTE', 'create') && <Link className="btn small primary" to={`/quotes/new?template=${t.quoteTemplateId}`}>Use</Link>}
+            {can('TEMPLATE', 'create') && <button className="btn small" onClick={() => onCopy(t)}>Copy</button>}
             {editable(t) && <button className="btn small" onClick={() => onToggle(t)}>{t.isActive ? 'Archive' : 'Restore'}</button>}
           </span></td>
         </tr>))}</tbody>

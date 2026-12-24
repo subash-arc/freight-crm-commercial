@@ -35,11 +35,16 @@ public sealed class RateService(
         ["SERVICE_CODE", "ORIGIN_CODE", "DESTINATION_CODE", "CHARGE_CODE", "CHARGE_SIDE", "DESCRIPTION", "UOM", "EQUIPMENT_CODE", "BASIS",
          "WEIGHT_BREAK", "RATE", "CURRENCY_CODE", "MIN_AMOUNT", "VALID_FROM", "VALID_TO", "TRANSIT_DAYS"];
 
-    public Task<List<ContractRateMatch>> FindAsync(RateSearchRequest req, CancellationToken ct = default) => rates.FindContractRatesAsync(req, ct);
+    public async Task<List<ContractRateMatch>> FindAsync(RateSearchRequest req, CancellationToken ct = default)
+    {
+        (await currentUser.GetAsync(ct)).Require(AppFunctions.Contract, PermissionAction.View, req.LegalEntityId);
+        return await rates.FindContractRatesAsync(req, ct);
+    }
 
     public async Task<RateImportBatch> UploadExcelAsync(Stream file, string fileName, long legalEntityId, long? vendorId,
         long? templateId, CancellationToken ct = default)
     {
+        (await currentUser.GetAsync(ct)).Require(AppFunctions.SupplierRate, PermissionAction.Create, legalEntityId);
         var template = templateId is null ? null : await templates.GetAsync(templateId.Value, ct);
         var map = ColumnMap(template);
         var parsed = new List<InboundRateRow>();
@@ -131,11 +136,11 @@ public sealed class RateService(
     public async Task<PublishBatchResult> PublishAsync(long batchId, long contractId, CancellationToken ct = default)
     {
         var user = await currentUser.GetAsync(ct);
-        if (!user.IsAdmin && !user.Roles.Any(r => r.RankNo >= 2))
-            throw new ForbiddenException("Publishing rates needs Supervisor rank or above.");
+        user.Require(AppFunctions.SupplierRate, PermissionAction.Approve);
         return await db.InTransactionAsync(async () =>
         {
             var contract = await contracts.GetAsync(contractId, ct) ?? throw new NotFoundException("Contract not found.");
+            user.Require(AppFunctions.SupplierRate, PermissionAction.Approve, contract.LegalEntityId);
             if (contract.ContractSide != "BUY") throw new BusinessRuleException("Rate files are published into vendor (buy) contracts.");
             if (contract.ContractStatus is "EXPIRED" or "SUPERSEDED" or "CANCELLED")
                 throw new BusinessRuleException($"Contract {contract.ContractNo} is {contract.ContractStatus.ToLowerInvariant()}.");

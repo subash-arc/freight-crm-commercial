@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { quotesApi } from '../api/endpoints'
+import { useCan } from '../meta/permissions'
 import { useQuotationTypes } from '../meta/quotationTypes'
 import { Badge, ErrorBox, fmt } from '../components/ui'
 
@@ -9,6 +10,8 @@ const STATUSES = ['', 'IN_PREPARATION', 'QUOTED', 'NEGOTIATING', 'WON', 'HANDED_
 
 export default function QuotesPage() {
   const nav = useNavigate()
+  const can = useCan()
+  const seeCost = can('QUOTE_COST', 'view')
   const [text, setText] = useState('')
   const [status, setStatus] = useState('')
   const [typeId, setTypeId] = useState('')
@@ -32,13 +35,13 @@ export default function QuotesPage() {
           <select value={status} onChange={e => setStatus(e.target.value)}>
             {STATUSES.map(s => <option key={s} value={s}>{s ? s.replace(/_/g, ' ').toLowerCase() : 'All statuses'}</option>)}
           </select>
-          <Link className="btn primary" to="/quotes/new">New quotation</Link>
+          {can('QUOTE', 'create') && <Link className="btn primary" to="/quotes/new">New quotation</Link>}
         </div>
       </div>
       <ErrorBox error={q.error} />
       <table className="grid clickable">
         <thead><tr><th>Quote</th><th>Customer</th><th>Type</th><th>Services</th><th>Direction</th><th>Status</th><th>Version</th>
-          <th>Valid to</th><th className="num">Sell</th><th className="num">Margin</th><th>Owner</th></tr></thead>
+          <th>Valid to</th><th className="num">Sell</th>{seeCost && <th className="num">Margin</th>}<th>Owner</th></tr></thead>
         <tbody>
           {q.data?.map(r => (
             <tr key={r.quoteHeaderId} onClick={() => nav(`/quotes/${r.quoteHeaderId}`)}>
@@ -49,7 +52,7 @@ export default function QuotesPage() {
               <td>{r.versionNo ? <>v{r.versionNo} <Badge value={r.versionStatus} /></> : null}</td>
               <td className="date">{fmt.date(r.validTo)}</td>
               <td className="num">{fmt.money(r.totalSellQuoteCcy, r.quoteCurrencyCode)}</td>
-              <td className="num">{fmt.pct(r.marginPct)}</td><td>{r.ownerName}</td>
+              {seeCost && <td className="num">{fmt.pct(r.marginPct)}</td>}<td>{r.ownerName}</td>
             </tr>
           ))}
           {q.data?.length === 0 && <tr><td colSpan={11} className="muted">No quotations yet.</td></tr>}

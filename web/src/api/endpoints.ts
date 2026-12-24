@@ -1,11 +1,12 @@
 import { api } from './client'
 import type { QuoteHeader, QuoteVersion, QuoteStatusHistory, QuoteOption, QuoteCargoLine, QuoteLeg, LegAir, LegOcean,
   LegRoad, LegRail, LegCustoms, LegCustomsLine, LegCourier, LegWarehouse, LegEquipment, QuoteCharge, QuoteTerm, QuoteApproval,
-  RateImportBatch, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
+  RateImportBatch, Role, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
 
 export interface CurrentUser {
   userId: number; loginName: string; fullName: string; legalEntityId: number; lineManagerId?: number
   roles: { roleCode: string; rankNo: number; canApprove: boolean; legalEntityId: number }[]
+  permissions: { functionCode: string; legalEntityId: number; canView: boolean; canCreate: boolean; canEdit: boolean; canApprove: boolean }[]
   isAdmin: boolean; canSeeBuyRates: boolean
 }
 
@@ -17,7 +18,9 @@ export interface QuoteSearchRow {
   quoteCurrencyCode?: string; totalSellQuoteCcy?: number; marginPct?: number
 }
 
-export interface QuoteDetail { header: QuoteHeader; versions: QuoteVersion[]; history: QuoteStatusHistory[]; warnings?: string[] }
+/** What the signed-in user may do with one quote; worked out by the API. */
+export interface QuoteRights { edit: boolean; send: boolean; answer: boolean; close: boolean; handover: boolean; seeCost: boolean; editCost: boolean }
+export interface QuoteDetail { rights: QuoteRights; header: QuoteHeader; versions: QuoteVersion[]; history: QuoteStatusHistory[]; warnings?: string[] }
 
 export interface VersionBundle {
   version: QuoteVersion; options: QuoteOption[]; cargo: QuoteCargoLine[]; legs: QuoteLeg[]
@@ -89,7 +92,26 @@ export const templatesApi = {
     api.post<void>(`/quote-templates/${t.quoteTemplateId}/active`, { isActive, rowVersion: t.rowVersion }),
 }
 
+export interface AppFunction {
+  appFunctionId: number; functionCode: string; functionName: string; functionGroup: string; description?: string
+  hasView: boolean; hasCreate: boolean; hasEdit: boolean; hasApprove: boolean
+}
+export interface RolePermission {
+  rolePermissionId?: number | null; rowVersion?: number | null; roleId: number; appFunctionId: number
+  canView: boolean; canCreate: boolean; canEdit: boolean; canApprove: boolean
+}
+export interface PermissionTable { roles: Role[]; functions: AppFunction[]; permissions: RolePermission[] }
+
+export const permissionsApi = {
+  get: () => api.get<PermissionTable>('/permissions'),
+  save: (changed: RolePermission[]) => api.put<PermissionTable>('/permissions', changed),
+}
+
+/** A table of the generic API; `function` is the permission that covers changes, null = administrators only. */
+export interface EntityRoute { route: string; readOnly: boolean; function: string | null }
+
 export const entitiesApi = {
+  routes: () => api.get<EntityRoute[]>('/entities'),
   list: <T>(route: string, opts: { parentId?: number; activeOnly?: boolean } = {}) => {
     const q = new URLSearchParams()
     if (opts.parentId != null) q.set('parentId', String(opts.parentId))

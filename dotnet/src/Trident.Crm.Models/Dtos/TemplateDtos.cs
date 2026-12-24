@@ -23,7 +23,7 @@ public sealed class TemplateFromVersionRequest
 {
     [Required, MaxLength(150)] public string TemplateName { get; set; } = "";
     [MaxLength(500)] public string? Description { get; set; }
-    /// <summary>STANDARD (everyone, needs supervisor rank) or CUSTOM (my own).</summary>
+    /// <summary>STANDARD (everyone, needs the Standard templates permission) or CUSTOM (my own).</summary>
     [Required, AllowedValues("STANDARD", "CUSTOM")] public string TemplateScope { get; set; } = "CUSTOM";
     /// <summary>Offer the template only for this quote's customer, and keep the customer's addresses, payment terms and importer details.</summary>
     public bool ForThisCustomer { get; set; }

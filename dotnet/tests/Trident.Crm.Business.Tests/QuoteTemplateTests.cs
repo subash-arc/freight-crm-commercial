@@ -16,7 +16,12 @@ public class QuoteTemplateTests
 
     private static CurrentUser User(long id, int rank, long entity = Uae) => new()
     {
-        UserId = id, LegalEntityId = entity, Roles = [new UserRoleGrant(1, "R", rank, rank >= 2, true, entity)]
+        UserId = id, LegalEntityId = entity, Roles = [new UserRoleGrant(1, "R", rank, rank >= 2, true, entity)],
+        Permissions =
+        [
+            new PermissionGrant(AppFunctions.Template, entity, true, true, true, false),
+            new PermissionGrant(AppFunctions.TemplateStandard, entity, false, false, rank >= 2, false)
+        ]
     };
 
     private static (QuoteHeader, QuoteVersionBundle) Quote() => (
