@@ -42,7 +42,7 @@ Production uses JWT bearer tokens (`Auth:Authority`, `Auth:Audience`); the token
 
 `CurrentUser.Can(function, action, legalEntityId)` answers from `CRM_ROLE_PERMISSION`, read once per request. Services call `user.Require(...)`, or
 `QuoteAccess` for anything on a quote, which also checks whose quote it is. The screens hide what is not allowed, but the API decides.
-The line-manager approval goes to the first person up the line whose role may approve.
+Who may decide an approval step is worked out in `Approval/ApproverDirectory.cs` from the department members, roles, delegations and rules; see "Department approvals" in `../db/README.md`.
 
 ## Main endpoints
 
@@ -52,7 +52,8 @@ The line-manager approval goes to the first person up the line whose role may ap
 | Versions | `GET/PUT /api/quote-versions/{id}`, `POST/DELETE /api/quote-versions/{id}/{part}` (options, cargo, legs, air, ocean, road, rail, customs, customs-lines, courier, equipment, charges, terms), `POST .../recalculate|refresh-fx|submit|reopen|send|respond|revise` |
 | Templates | `GET/POST /api/quote-templates`, `GET/PUT /api/quote-templates/{id}`, `POST /api/quote-templates/from-version/{versionId}`, `POST /api/quote-templates/{id}/copy|active`. To use one, send `quoteTemplateId` to `POST /api/quotes`; lines that could not be copied come back in `warnings`. |
 | Quotation types | Send `quotationTypeId` to `POST /api/quotes` (empty = the template's type, else Freight and customs); filter with `GET /api/quotes?quotationTypeId=`. Setup is master data: `/api/entities/quotation-type`, `quotation-type-service`, `quotation-type-charge`. |
-| Approvals | `GET /api/approvals/inbox`, `POST /api/approvals/{id}/decision` |
+| Approvals | `GET /api/approvals/inbox`, `POST /api/approvals/{id}/decision` (APPROVED, RETURNED, REJECTED, FORWARDED), `GET /api/approvals/{id}/delegates`, `POST /api/approvals/{id}/delegate`. In place of the people below: `GET/POST /api/approvals/direct` (approving needs `reviewed: true`). |
+| Delegations | `GET/POST /api/delegations`, `GET /api/delegations/options`, `POST /api/delegations/{id}/end` |
 | Rates | `POST /api/rates/batches/upload` (Excel), `GET /api/rates/upload-columns`, `POST /api/rates/batches/{id}/publish`, `POST /api/rates/search` |
 | Master data | `GET /api/entities` (list), `GET/POST /api/entities/{table}`, `GET/DELETE /api/entities/{table}/{id}`, e.g. `/api/entities/charge-code` |
 | Permissions | `GET/PUT /api/permissions` (administrators) |

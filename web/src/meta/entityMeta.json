@@ -1459,7 +1459,7 @@
   "approvalRule": {
     "table": "CRM_APPROVAL_RULE",
     "route": "approval-rule",
-    "label": "Approval Rule",
+    "label": "Approval steps",
     "key": "approvalRuleId",
     "area": "master",
     "master": true,
@@ -1511,7 +1511,8 @@
         "required": true,
         "options": [
           "LINE_MANAGER",
-          "ROLE"
+          "ROLE",
+          "DEPARTMENT"
         ]
       },
       {
@@ -1539,6 +1540,211 @@
           "key": "legalEntityId",
           "display": "entityName"
         }
+      },
+      {
+        "name": "isActive",
+        "label": "Is active",
+        "type": "bool",
+        "required": true
+      }
+    ]
+  },
+  "department": {
+    "table": "CRM_DEPARTMENT",
+    "route": "department",
+    "label": "Departments",
+    "key": "departmentId",
+    "area": "master",
+    "master": true,
+    "parent": null,
+    "display": "departmentName",
+    "deletable": false,
+    "fields": [
+      {
+        "name": "departmentCode",
+        "label": "Department code",
+        "type": "string",
+        "maxLength": 20,
+        "required": true
+      },
+      {
+        "name": "departmentName",
+        "label": "Department name",
+        "type": "string",
+        "maxLength": 100,
+        "required": true
+      },
+      {
+        "name": "sortNo",
+        "label": "Sort no",
+        "type": "int",
+        "required": true
+      },
+      {
+        "name": "isActive",
+        "label": "Is active",
+        "type": "bool",
+        "required": true
+      }
+    ]
+  },
+  "departmentMember": {
+    "table": "CRM_DEPARTMENT_MEMBER",
+    "route": "department-member",
+    "label": "Approvers",
+    "key": "departmentMemberId",
+    "area": "security",
+    "master": false,
+    "parent": "departmentId",
+    "display": null,
+    "deletable": true,
+    "fields": [
+      {
+        "name": "departmentId",
+        "label": "Department",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "department",
+          "key": "departmentId",
+          "display": "departmentName"
+        }
+      },
+      {
+        "name": "legalEntityId",
+        "label": "Legal entity",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "legalEntity",
+          "key": "legalEntityId",
+          "display": "entityName"
+        }
+      },
+      {
+        "name": "appUserId",
+        "label": "Person",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "appUser",
+          "key": "appUserId",
+          "display": "fullName"
+        }
+      },
+      {
+        "name": "roleId",
+        "label": "Approves as",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "role",
+          "key": "roleId",
+          "display": "roleName"
+        }
+      }
+    ]
+  },
+  "departmentService": {
+    "table": "CRM_DEPARTMENT_SERVICE",
+    "route": "department-service",
+    "label": "Services it answers for",
+    "key": "departmentServiceId",
+    "area": "master",
+    "master": false,
+    "parent": "departmentId",
+    "display": null,
+    "deletable": true,
+    "fields": [
+      {
+        "name": "departmentId",
+        "label": "Department",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "department",
+          "key": "departmentId",
+          "display": "departmentName"
+        }
+      },
+      {
+        "name": "serviceTypeId",
+        "label": "Service",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "serviceType",
+          "key": "serviceTypeId",
+          "display": "serviceName"
+        }
+      },
+      {
+        "name": "quotationTypeId",
+        "label": "Only on quotation type",
+        "type": "number",
+        "ref": {
+          "entity": "quotationType",
+          "key": "quotationTypeId",
+          "display": "typeName"
+        }
+      },
+      {
+        "name": "legalEntityId",
+        "label": "Only in legal entity",
+        "type": "number",
+        "ref": {
+          "entity": "legalEntity",
+          "key": "legalEntityId",
+          "display": "entityName"
+        }
+      }
+    ]
+  },
+  "delegationRule": {
+    "table": "CRM_DELEGATION_RULE",
+    "route": "delegation-rule",
+    "label": "Delegation rules",
+    "key": "delegationRuleId",
+    "area": "master",
+    "master": true,
+    "parent": null,
+    "display": "ruleName",
+    "deletable": false,
+    "fields": [
+      {
+        "name": "ruleName",
+        "label": "Rule name",
+        "type": "string",
+        "maxLength": 150,
+        "required": true
+      },
+      {
+        "name": "fromRoleId",
+        "label": "From role",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "role",
+          "key": "roleId",
+          "display": "roleName"
+        }
+      },
+      {
+        "name": "toRoleId",
+        "label": "To role",
+        "type": "number",
+        "required": true,
+        "ref": {
+          "entity": "role",
+          "key": "roleId",
+          "display": "roleName"
+        }
+      },
+      {
+        "name": "sameDepartment",
+        "label": "Same department only",
+        "type": "bool",
+        "required": true
       },
       {
         "name": "isActive",
@@ -3322,6 +3528,16 @@
         "label": "Remarks",
         "type": "text",
         "maxLength": 1000
+      },
+      {
+        "name": "departmentId",
+        "label": "Approving department (empty = usual)",
+        "type": "number",
+        "ref": {
+          "entity": "department",
+          "key": "departmentId",
+          "display": "departmentName"
+        }
       }
     ]
   },
@@ -4785,6 +5001,7 @@
           "APPROVED",
           "REJECTED",
           "RETURNED",
+          "FORWARDED",
           "CANCELLED"
         ]
       },
@@ -4808,6 +5025,42 @@
         "label": "Decision comment",
         "type": "text",
         "maxLength": 1000
+      },
+      {
+        "name": "departmentId",
+        "label": "Department",
+        "type": "number",
+        "ref": {
+          "entity": "department",
+          "key": "departmentId",
+          "display": "departmentName"
+        }
+      },
+      {
+        "name": "scopeText",
+        "label": "Services",
+        "type": "string",
+        "maxLength": 500
+      },
+      {
+        "name": "scopeSellBase",
+        "label": "Sell",
+        "type": "decimal"
+      },
+      {
+        "name": "scopeMarginBase",
+        "label": "Margin",
+        "type": "decimal"
+      },
+      {
+        "name": "onBehalfOfId",
+        "label": "On behalf of",
+        "type": "number",
+        "ref": {
+          "entity": "appUser",
+          "key": "appUserId",
+          "display": "fullName"
+        }
       }
     ]
   },

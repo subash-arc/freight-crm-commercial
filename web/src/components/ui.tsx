@@ -11,7 +11,7 @@ const tone: Record<string, string> = {
   DRAFT: 'grey', OPEN: 'grey', IN_PREPARATION: 'grey', PENDING_APPROVAL: 'amber', PENDING: 'amber', RELEASED: 'blue',
   SENT: 'blue', QUOTED: 'blue', COUNTERED: 'amber', NEGOTIATING: 'amber', ACCEPTED: 'green', WON: 'green',
   HANDED_OVER: 'green', APPROVED: 'green', DECLINED: 'red', LOST: 'red', REJECTED: 'red', EXPIRED: 'red',
-  SUPERSEDED: 'grey', WITHDRAWN: 'grey', CANCELLED: 'grey', RETURNED: 'amber', NOT_REQUIRED: 'grey',
+  SUPERSEDED: 'grey', WITHDRAWN: 'grey', CANCELLED: 'grey', RETURNED: 'amber', FORWARDED: 'blue', NOT_REQUIRED: 'grey',
 }
 
 export function Badge({ value }: { value?: string | null }) {

@@ -2,7 +2,7 @@ import type { VersionPart } from '../api/endpoints'
 
 /** Fields shown for a service leg and its mode details, shared by the quote editor and the template editor. */
 const LEG_FIELDS = ['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays',
-  'preferredVendorId', 'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'remarks']
+  'preferredVendorId', 'responsibilitySide', 'issueHouseDoc', 'houseDocType', 'masterDocType', 'consolidationType', 'departmentId', 'remarks']
 
 /** Work done in one place has no route. */
 const ROUTE = new Set(['originLocationId', 'destinationLocationId', 'pickupAddress', 'deliveryAddress', 'estTransitDays'])

@@ -84,8 +84,21 @@ public sealed class PendingApprovalRow
     public long QuoteVersionId { get; set; }
     public int StepNo { get; set; }
     public long? RequiredRoleId { get; set; }
-    public string? RequiredRoleCode { get; set; }
+    public string? RequiredRoleName { get; set; }
+    public long? DepartmentId { get; set; }
+    public string? DepartmentName { get; set; }
+    public string? ScopeText { get; set; }
+    public decimal? ScopeSellBase { get; set; }
+    public decimal? ScopeMarginBase { get; set; }
     public long? AssignedToId { get; set; }
+    public long? OnBehalfOfId { get; set; }
+    public long LegalEntityId { get; set; }
+    public long OwnerUserId { get; set; }
+    public long? VersionCreatedById { get; set; }
+    /// <summary>The signed-in user may hand this step to somebody else.</summary>
+    public bool CanDelegate { get; set; }
+    /// <summary>Name of the role the step can be forwarded to; empty = it cannot.</summary>
+    public string? ForwardTo { get; set; }
     public string? TriggerReason { get; set; }
     public int RowVersion { get; set; }
     public DateTime CreatedAt { get; set; }

@@ -1,7 +1,7 @@
 import { api } from './client'
 import type { QuoteHeader, QuoteVersion, QuoteStatusHistory, QuoteOption, QuoteCargoLine, QuoteLeg, LegAir, LegOcean,
   LegRoad, LegRail, LegCustoms, LegCustomsLine, LegCourier, LegWarehouse, LegEquipment, QuoteCharge, QuoteTerm, QuoteApproval,
-  RateImportBatch, Role, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
+  RateImportBatch, Role, ApprovalDelegation, QuoteTemplate, TemplateLeg, TemplateEquipment, TemplateCharge, TemplateTerm } from './types'
 
 export interface CurrentUser {
   userId: number; loginName: string; fullName: string; legalEntityId: number; lineManagerId?: number
@@ -30,7 +30,8 @@ export interface VersionBundle {
 }
 
 export interface PendingApproval {
-  quoteApprovalId: number; quoteVersionId: number; stepNo: number; requiredRoleCode?: string; triggerReason?: string
+  quoteApprovalId: number; quoteVersionId: number; stepNo: number; requiredRoleName?: string; triggerReason?: string
+  departmentName?: string; scopeText?: string; scopeSellBase?: number; scopeMarginBase?: number; onBehalfOfId?: number; canDelegate: boolean; forwardTo?: string
   rowVersion: number; createdAt: string; quoteHeaderId: number; quoteNo: string; customerName: string
   versionNo: number; marginPct?: number; totalSellBase?: number; marginBase?: number; requestedByName?: string
 }
@@ -68,9 +69,32 @@ export const quotesApi = {
   inbox: () => api.get<PendingApproval[]>('/approvals/inbox'),
   decide: (id: number, decision: string, rowVersion: number, comment?: string) =>
     api.post<void>(`/approvals/${id}/decision`, { decision, comment, rowVersion }),
+  direct: () => api.get<DirectApproval[]>('/approvals/direct'),
+  decideDirectly: (approvalIds: number[], decision: string, reviewed: boolean, comment?: string) =>
+    api.post<void>('/approvals/direct', { approvalIds, decision, reviewed, comment }),
+  delegates: (id: number) => api.get<DelegateCandidate[]>(`/approvals/${id}/delegates`),
+  delegateStep: (id: number, toUserId: number, rowVersion: number) => api.post<void>(`/approvals/${id}/delegate`, { toUserId, rowVersion }),
   uploadRates: (form: FormData) => api.upload<RateImportBatch>('/rates/batches/upload', form),
   publishBatch: (batchId: number, contractId: number) =>
     api.post<{ published: number; errors: number }>(`/rates/batches/${batchId}/publish`, { contractId }),
+}
+
+/** Steps still with people below me, which I may decide directly. */
+export interface DirectApproval {
+  approvalIds: number[]; quoteHeaderId: number; quoteVersionId: number; quoteNo: string; versionNo: number; customerName: string
+  departmentName?: string; scopeText?: string; waitingFor: string; triggerReason?: string; sellBase?: number; marginBase?: number
+  requestedByName?: string; forwardTo?: string
+}
+export interface DelegateCandidate { userId: number; fullName: string }
+export interface DelegationOption { legalEntityId: number; roleId: number; departmentId?: number | null; candidates: DelegateCandidate[] }
+
+/** Handing approvals to somebody else for a period. */
+export const delegationsApi = {
+  list: () => api.get<ApprovalDelegation[]>('/delegations'),
+  options: (fromUserId?: number | null) => api.get<DelegationOption[]>(`/delegations/options${fromUserId ? `?fromUserId=${fromUserId}` : ''}`),
+  create: (d: Pick<ApprovalDelegation, 'legalEntityId' | 'roleId' | 'departmentId' | 'toUserId' | 'validFrom' | 'validTo' | 'reason'> & { fromUserId?: number | null }) =>
+    api.post<ApprovalDelegation>('/delegations', d),
+  end: (d: ApprovalDelegation) => api.post<void>(`/delegations/${d.approvalDelegationId}/end`, { rowVersion: d.rowVersion }),
 }
 
 export interface TemplateLegBundle { leg: TemplateLeg; equipment: TemplateEquipment[]; charges: TemplateCharge[] }

@@ -9,7 +9,7 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 
 | Order | File | What it does |
 |---|---|---|
-| 1 | `CRM_01_install.sql` | Pre-checks, then 70 tables, foreign keys with indexes, and 8 packages. Ends by listing counts (70 tables, 8 packages, 8 bodies) and any invalid objects (expect none). |
+| 1 | `CRM_01_install.sql` | Pre-checks, then 75 tables, foreign keys with indexes, and 9 packages. Ends by listing counts (75 tables, 9 packages, 9 bodies) and any invalid objects (expect none). |
 | 2 | `CRM_02_seed.sql` | Reference data: UAE and KSA entities, currencies, services, charge codes, tax, FX, roles, approval rules, margin policies, terms, quotation types, eight standard quotation templates. Also sample users and parties for testing. |
 | Upgrade | `CRM_03_upgrade_charge_codes.sql` | Only for a database installed before the short charge code list: adds the new columns, moves existing lines to the new codes, retires the old codes and replaces three packages. No row is deleted and no price changes. Safe to run again. |
 | Upgrade | `CRM_04_upgrade_quote_templates.sql` | Only for a database installed before quotation templates: adds five tables and `CRM_TEMPLATE_PKG`, then the six standard templates. Run it after `CRM_03`; it stops before changing anything if 03 is missing. Touches no existing data. Safe to run again. |
@@ -17,7 +17,8 @@ in SQL*Plus or SQLcl use `@CRM_01_install.sql`. Each file is self-contained.
 | Upgrade | `CRM_06_upgrade_warehousing.sql` | Only for a database installed before warehousing quotations: adds `CRM_LEG_WAREHOUSE`, the contract term and the rate period, the type Warehousing (3PL) with its terms and one template, then replaces three packages. Run it after `CRM_05`; it stops before changing anything if 05 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
 | Upgrade | `CRM_07_upgrade_role_permissions.sql` | Only for a database installed before role permissions: adds `CRM_APP_FUNCTION` and `CRM_ROLE_PERMISSION` with starting permissions, renames the role Clerk to Executive, retires Supervisor (its users become Executive) and replaces `CRM_SECURITY_PKG`. Needs `CRM_05`; `CRM_06` may run before or after it. No quote or price changes. Safe to run again: permissions changed on the screen are kept. |
 | Upgrade | `CRM_08_upgrade_ecommerce.sql` | Only for a database installed before e-commerce quotations: adds four delivery columns to `CRM_LEG_COURIER`, the type Local e-commerce with its terms and one template, then replaces `CRM_QUOTE_PKG`. Run it after `CRM_06`; it stops before changing anything if 06 is missing. Existing quotes are not touched and no price changes. Safe to run again. |
-| Undo | `CRM_99_rollback.sql` | Drops only the 70 tables and 8 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
+| Upgrade | `CRM_09_upgrade_departments.sql` | Only for a database installed before department approvals: adds five department and delegation tables and the columns that go with them, `CRM_APPROVAL_PKG`, the seven departments and the new approval steps, then replaces `CRM_QUOTE_PKG`. The line manager step is switched off, not deleted. Run it after `CRM_07` and `CRM_08`, with the API stopped; safe to run twice. |
+| Undo | `CRM_99_rollback.sql` | Drops only the 75 tables and 9 packages above, by exact name. Their data is lost (no recycle bin). Safe to run twice. |
 | Optional | `90_smoke_test.sql` | Creates a quote, sends it, revises it, then rolls back. |
 
 The pre-checks stop the install before anything changes when the database is older than 12c, the schema lacks
@@ -34,13 +35,14 @@ python db/tools/build_install.py
 
 | Source file | Contents |
 |---|---|
-| `01_tables.sql` | 70 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
+| `01_tables.sql` | 75 tables with primary keys, unique keys, NOT NULL, CHECK constraints and column defaults |
 | `02_constraints.sql` | Foreign keys (cascade only where a child cannot live without its parent) and an index per foreign key |
 | `packages/CRM_UTIL_PKG.sql` | Shared error helpers |
 | `packages/CRM_<AREA>_PKG.pks/.pkb` | Save / get / list / delete procedures per area |
-| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_08`). `CRM_03` to `CRM_06` are kept as released and no longer generated; they stop on a database that is already past them |
+| `upgrades/*.sql` | Changes for a database that is already installed (`CRM_07`, `CRM_09`). `CRM_03` to `CRM_06` and `CRM_08` are kept as released and no longer generated; they stop on a database that is already past them |
 | `seed/reference_data.sql` | Reference data (starting values; finance and pricing to confirm) |
 | `seed/role_permissions.sql` | The functions a role can be given, and the starting permissions per role |
+| `seed/departments.sql` | Departments, the services they answer for, approval steps and delegation rules |
 | `seed/quotation_types.sql` | Quotation types with their services, charge names and terms |
 | `seed/quote_templates.sql` | Six standard quotation templates, without prices |
 | `seed/warehousing_template.sql` | The standard template of a 12-month warehousing contract, without prices |
@@ -57,6 +59,7 @@ an existing table needs its own ALTER script rather than a re-run of the install
 | Security | `CRM_SECURITY_PKG` | APP_USER, USER_ROLE, APP_FUNCTION, ROLE_PERMISSION |
 | Parties and CRM hooks | `CRM_PARTY_PKG` | PARTY, CONTACT, LEAD, OPPORTUNITY, ACTIVITY (CRM tables are thin stubs so the foreign keys exist now) |
 | Quotes | `CRM_QUOTE_PKG` | QUOTE_HEADER, QUOTE_VERSION, QUOTE_OPTION, QUOTE_CARGO_LINE, QUOTE_LEG, LEG_AIR, LEG_OCEAN, LEG_ROAD, LEG_RAIL, LEG_CUSTOMS, LEG_CUSTOMS_LINE, LEG_COURIER, LEG_WAREHOUSE, LEG_EQUIPMENT, QUOTE_CHARGE, QUOTE_TERM, FX_SNAPSHOT, FX_SNAPSHOT_RATE, QUOTE_STATUS_HISTORY, QUOTE_APPROVAL, QUOTE_DOCUMENT, QUOTE_ACCEPTANCE |
+| Department approvals | `CRM_APPROVAL_PKG` | DEPARTMENT, DEPARTMENT_SERVICE, DEPARTMENT_MEMBER, DELEGATION_RULE, APPROVAL_DELEGATION |
 | Quotation templates | `CRM_TEMPLATE_PKG` | QUOTE_TEMPLATE, TEMPLATE_LEG, TEMPLATE_EQUIPMENT, TEMPLATE_CHARGE, TEMPLATE_TERM |
 | Rates and contracts | `CRM_RATE_PKG` | CONTRACT (buy and sell), CONTRACT_RATE, RATE_MAPPING_TEMPLATE, RATE_IMPORT_BATCH, RATE_IMPORT_ROW, VENDOR_RFQ, VENDOR_RFQ_REPLY |
 | Integration | `CRM_INTEGRATION_PKG` | WEBHOOK_SUBSCRIPTION, WEBHOOK_EVENT (outbox), WEBHOOK_DELIVERY, INBOUND_MESSAGE |
@@ -112,6 +115,20 @@ When the unit is left empty, the quotation type's unit for the code applies, the
 - `ADMIN` has no rows: it may do everything except approve quotations. Users, roles, permissions and webhooks are for administrators only.
 - `CAN_APPROVE` and `CAN_SEE_BUY_RATES` on `CRM_ROLE` follow `QUOTE_APPROVAL` and `QUOTE_COST`; do not set them by hand.
 - A new role (for example Finance Manager or CFO) is data: add it, then tick its permissions. A new function needs a row in `seed/role_permissions.sql` and a check in the API.
+
+## Department approvals
+
+Each leg of a quote goes to its department. The departments work side by side; steps for the whole quote wait for all of them. All of this is data, under Master data.
+
+- `DEPARTMENT_SERVICE` says which department answers for a service; a row for the quotation type wins over a general one. `QUOTE_LEG.DEPARTMENT_ID` overrides it for one leg. A service without a department (insurance, general) follows the main leg.
+- `DEPARTMENT_MEMBER` names the people: user and role, per department and legal entity.
+- `APPROVAL_RULE` holds the steps. `APPROVER_TYPE = 'DEPARTMENT'` makes one step per department in the quote, `ROLE` one step for the whole quote. A new role in the chain is a new rule. `GM_ALWAYS` is there but inactive: switch it on for a GM approval on every quote.
+- Without a Manager in the department the step goes to its HOD, without an HOD to the GM. Submitting stops with a message when nobody is left.
+- Nobody approves a quote they own or prepared, also not through a delegate.
+- A higher role in the department, and the role that approves whole quotes (the lowest role a `ROLE` rule names above the department roles), may decide a lower step directly after confirming the review. The low margin and credit limit steps stay with their own role.
+- `FORWARDED` closes the department's last step and asks that higher role to decide; it joins the role's open step when there is one.
+- `DELEGATION_RULE` says which role may delegate to which, and whether within the same department only. `APPROVAL_DELEGATION` holds the delegations for a period; one step can also be handed over (`QUOTE_APPROVAL.ASSIGNED_TO_ID`, `ON_BEHALF_OF_ID`).
+- Returning or rejecting one step puts the version back to draft. All approvals start again after it is submitted.
 
 ## Contracts billed by the month
 
